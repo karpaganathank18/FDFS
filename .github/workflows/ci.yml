@@ -14,10 +14,10 @@ jobs:
       - name: Install
         run: |
           uv venv --python 3.12 .venv
-          uv pip install --python .venv/bin/python -e '.[dev]'
+          uv pip install --python .venv/bin/python -e '.[dev,app]'
       - name: Lint
         run: uvx ruff check src tests
       - name: Format
         run: uvx ruff format --check src tests
       - name: Test
-        run: .venv/bin/pytest -q
+        run: .venv/bin/python -m pytest -q
