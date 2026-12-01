@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.dist/
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+.uv-cache/
+.DS_Store
+.ruff_cache/
+
+# Private credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+
+# Windows system files
+Thumbs.db
+
+# Locally downloaded movie posters
+assets/posters/*.jpg
+assets/posters/*.jpeg
+assets/posters/*.png
+assets/posters/*.webp
+
+# Local design references
+assets/reference/

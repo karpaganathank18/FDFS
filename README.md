@@ -1,0 +1,474 @@
+# seatfinder
+
+**Find live empty seats on BookMyShow and District from the terminal.**
+
+`seatfinder` is a read-only CLI for checking real seat maps, finding contiguous
+empty seats, and watching for availability changes. It defaults to
+**Avengers: Doomsday**, works in both TTY and agent/non-interactive mode, and
+never books, holds seats, logs in, or stores account data.
+
+[![Python](https://img.shields.io/badge/python-3.11--3.13-blue)](pyproject.toml)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Read-only](https://img.shields.io/badge/status-read--only-success)](#safety)
+
+## Features
+
+- Live seat maps from **BookMyShow** and **District**.
+- **District** uses the public seat layout JSON.
+- **BookMyShow** decrypts the same AES seat-layout blob the web client uses.
+  No Playwright, Selenium, or browser required.
+- Interactive city → movie → date wizard with **Avengers: Doomsday** as the
+  movie default.
+- Non-interactive `--json` mode with a stable schema, stable show IDs, typed
+  warnings, and documented exit codes.
+- Contiguous block finder: `--min-seats 4`, seat-class filtering, accessible
+  seats, and seat-area preference.
+- Default preference is **centre, slightly behind the middle**; choose
+  `center`, `back`, `front`, or `any`.
+- Live progress while seat maps are fetched (stderr; suppressed with `--json`
+  or `--quiet`).
+- `watch` mode streams NDJSON snapshots and matches until seats appear.
+- City fallback: unknown cities are resolved from BookMyShow's live region
+  directory.
+- Retries, TLS-profile rotation, proxy support, and human-paced requests.
+
+## Install
+
+From this repository:
+
+```bash
+uv tool install --python 3.12 "git+https://github.com/AyushRajSinghParihar/seatfinder.git"
+# or
+pipx install --python 3.12 "git+https://github.com/AyushRajSinghParihar/seatfinder.git"
+```
+
+From a local clone:
+
+```bash
+git clone https://github.com/AyushRajSinghParihar/seatfinder.git
+cd seatfinder
+uv tool install --python 3.12 .
+```
+
+Python 3.11–3.13 is supported. BookMyShow sits behind Cloudflare; `seatfinder`
+uses `curl_cffi` with a Safari/Firefox TLS fingerprint instead of a browser.
+
+## Quick start
+
+Interactive:
+
+```bash
+seatfinder
+```
+
+You are asked for a city first, then a movie with **Avengers: Doomsday**
+pre-filled. Press Enter to accept each default.
+
+Agent-friendly:
+
+```bash
+seatfinder seats \
+  --city bengaluru \
+  --movie doomsday \
+  --date earliest \
+  --min-seats 2 \
+  --json
+```
+
+More examples:
+
+```bash
+# What is selling, with coarse availability
+seatfinder shows --city delhi --movie doomsday --date earliest
+
+# Live seat maps for both platforms, best contiguous blocks
+seatfinder seats --city delhi --movie doomsday --date 2026-12-17 \
+  --platform both --min-seats 2 --limit 4 --json
+
+# Human-readable seat grid
+seatfinder seats --city delhi --movie doomsday --date 2026-12-17 \
+  --platform district --limit 1 --min-seats 2 --map
+
+# Watch until two adjacent seats appear
+seatfinder watch --city bengaluru --movie doomsday \
+  --min-seats 2 --interval 120s --timeout 30m --ndjson
+```
+
+### Sample output
+
+```text
+Avengers: Doomsday · Delhi · 2026-12-17 · district
+1. district · 00:35 · Cinepolis Unity City Centre, Dwarka
+   MS INFINITY VISION 3D · SCREEN 03
+   seats: 48 available / 129 total · 62.79% booked
+   best blocks: row E [1, 2, 3] PREMIUM | row B [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] EXECUTIVE
+  J oo
+  J ## ## #####
+  I ## ## ## ##    #.
+  H ######ooooo  ###.
+  G ###########  ####
+  F ###########  ###.
+  E ###########  #...
+  D ###########  ....
+  C ......#.#..
+  B ...........
+  A ...........
+Legend: . available  o accessible  # taken  ? unknown  * best seat
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `seatfinder` | Interactive wizard |
+| `seatfinder cities` | List bundled cities |
+| `seatfinder movies --city <city>` | Search movies across platforms |
+| `seatfinder shows --city <city> --movie <title>` | Showtimes and coarse availability |
+| `seatfinder seats --city <city> --movie <title>` | Live seat maps and best blocks |
+| `seatfinder watch --city <city> --movie <title>` | Poll until matching seats appear |
+| `seatfinder doctor --live` | Check config and live connectivity |
+| `seatfinder schema` | Print the machine-readable output contract |
+
+Common flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `--date earliest\|YYYY-MM-DD` | Earliest bookable date or an explicit date |
+| `--platform both\|bms\|district` | Provider selection |
+| `--min-seats N` | Require N contiguous seats |
+| `--area "PREMIUM"` | Filter by seat class |
+| `--include-accessible` | Count wheelchair/companion seats in blocks |
+| `--prefer center\|back\|front\|any` | Seat-area preference (default `center`, slightly behind the middle) |
+| `--detail summary\|full\|none` | Seat-map payload size |
+| `--map` | Render a compact terminal seat map |
+| `--limit N` / `--all` | Control how many shows get a seat-map request |
+| `--strict` | Fail when one provider fails |
+| `--proxy` | Use an HTTP/SOCKS proxy |
+
+## JSON contract
+
+`--json` emits exactly one envelope on `stdout`; progress and warnings go to
+`stderr`.
+
+```json
+{
+  "schema_version": "1",
+  "command": "seats",
+  "ok": true,
+  "generated_at": "2026-11-25T19:30:00+05:30",
+  "query": {
+    "city": "Delhi",
+    "movie": "Avengers: Doomsday",
+    "min_seats": 2
+  },
+  "data": {
+    "shows": [
+      {
+        "platform": "district",
+        "show_id": "district|1102253|7753|2026-12-17",
+        "starts_at": "2026-12-17T00:35+05:30",
+        "best_blocks": [
+          {
+            "row": "E",
+            "seats": ["1", "2", "3"],
+            "area_name": "PREMIUM",
+            "price": 850.0
+          }
+        ],
+        "block_found": true,
+        "seat_map": {
+          "summary": {
+            "total": 129,
+            "available": 48,
+            "booked": 81,
+            "occupancy_pct": 62.79
+          }
+        }
+      }
+    ]
+  },
+  "warnings": [],
+  "error": null,
+  "meta": {}
+}
+```
+
+- `show_id` is stable across runs.
+- Seat statuses: `available`, `accessible`, `booked`, `held`, `unknown`.
+- `best_blocks[]` lists contiguous free seats; `block_found` says whether
+  `--min-seats` was satisfied.
+- `--detail full` adds `seat_map.rows`; omit it to keep output small.
+- `seatfinder schema` describes the full contract for agents.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success, including “no seats found” |
+| `2` | Usage or configuration error |
+| `4` | Upstream/network/blocked/timeout |
+| `5` | Schema drift or parse failure |
+| `6` | Cookies/auth required |
+| `7` | Partial result with `--strict` |
+
+## Watch mode
+
+```bash
+seatfinder watch \
+  --city bengaluru \
+  --movie doomsday \
+  --min-seats 2 \
+  --interval 120s \
+  --timeout 30m \
+  --ndjson
+```
+
+Events are newline-delimited JSON: `snapshot`, `match`, `error`, and `done`.
+`watch` exits `0` on a match and `4` on timeout.
+
+## Configuration
+
+`~/.config/seatfinder/config.toml`:
+
+```toml
+default_city = "Bengaluru"
+default_movie = "Avengers: Doomsday"
+default_platform = "both"
+timeout = 30
+cache_ttl = 300
+# proxy = "socks5h://127.0.0.1:1080"
+# bms_tls_profiles = ["safari180", "safari170", "firefox144"]
+# bms_seat_key = "..."
+# district_cookie = "..."
+```
+
+Environment overrides:
+
+`SEATFINDER_CITY`, `SEATFINDER_MOVIE`, `SEATFINDER_PLATFORM`,
+`SEATFINDER_TIMEOUT`, `SEATFINDER_PROXY`, `SEATFINDER_BMS_SEAT_KEY`,
+`SEATFINDER_DISTRICT_COOKIE`.
+
+## Seat scoring
+
+Seats are scored with simple geometry, not hardcoded rows:
+
+- Row depth is normalised from front (`0`) to back (`1`).
+- `center` targets depth `0.62`, i.e. centre and a little higher than the
+  middle; `back` targets `0.95`; `front` targets `0.12`; `any` skips row bias.
+- Distance from the row's horizontal centre breaks ties.
+- Only contiguous seats count, and aisle gaps are respected.
+
+The winning blocks look like “row E, seats 1–3” instead of a single arbitrary
+empty seat.
+
+## How it works
+
+- **District** exposes a movie-session API and a `select-seat` endpoint. The
+  seat response is plain JSON; `GridSeatNum` gaps represent aisles.
+- **BookMyShow** server-renders showtimes into `window.__INITIAL_STATE__`.
+  Seat maps come from its web-client endpoint as an AES-CBC blob, which
+  `seatfinder` decrypts and parses into rows, areas, prices, and statuses.
+- Availability is a snapshot. The tool spaces seat-map requests and never
+  books, holds, or touches checkout.
+- Unknown cities are resolved from BookMyShow's live region directory, so you
+  are not limited to the bundled city list.
+
+## Safety
+
+`seatfinder` is observe-only:
+
+- It never logs into an account.
+- It never books or holds seats.
+- It never touches payment or checkout.
+- It reads public availability only, at a human-like pace.
+- It is not affiliated with BookMyShow or District.
+
+Use it responsibly and respect the sites' terms and rate limits. A home
+connection in India is the most reliable network for BookMyShow.
+
+## Browser app (SeatFinder UI)
+
+`streamlit_app.py` is a premium, cinema-themed browser front end over the same
+backend. It is **read-only**: it never books or holds seats, and it only makes
+network requests when you press a button.
+
+### What it does
+
+- **Header + city picker.** The city sits top-right; clicking it opens a
+  searchable modal with outlined landmark icons for popular cities (default
+  Chennai). Changing city clears the now-stale movie catalogue, theatre
+  defaults and any previous results.
+- **Explore movies.** A horizontally scrollable **poster carousel** with
+  All movies / Now showing / Advance booking / Upcoming tabs and a search box.
+  Press **Refresh movies** to pull the live city catalogue; booking status is
+  labelled honestly ("status unverified" when it cannot be confirmed — see
+  below). One movie is selected at a time (gold border + badge); Avengers:
+  Doomsday is the default.
+- **Preferred theatres.** A compact priority list with ↑ / ↓ / ✕ icon controls
+  (priority 1 is checked first). "Add theatre" opens a popover that can
+  discover real venues for the chosen movie or accept a typed name.
+- **Show preferences** in one four-column row: Date, Languages, Time slots and
+  Adjacent seats, with unknown-language and custom-time options tucked into
+  **Advanced preferences**. The **date follows the selected movie**: picking a
+  different movie (or city) sets the date to the earliest *verified* show date
+  for that movie — today for a now-showing film, the first show/release date for
+  an upcoming one — with a short note explaining the choice. You can always
+  override the date manually, and a manual choice survives ordinary reruns.
+- **Validate & Find Seats** fetches real listings, filters them, then checks
+  seat maps for **every eligible theatre** (full evaluation), not just up to the
+  first match. The **recommendation** is still the highest-priority theatre with
+  a confirmed adjacent-seat block; any other theatres that also matched are
+  shown as **alternatives**, and the search summary gives a real status for
+  every preferred theatre (no "Not checked" for theatres that could be checked).
+  Theatres filtered out by date/language/time make no seat requests. A failed
+  seat-map request is shown as "availability unknown", never as confirmed
+  unavailability. If a contiguous block is larger than requested, the extra
+  seats are shown outlined.
+
+### Windows setup and launch
+
+From the project root (the folder with `pyproject.toml`), using PowerShell:
+
+```powershell
+# 1. Create the virtual environment (skip if .venv already exists)
+uv venv --python 3.12 .venv
+
+# 2. Install the package plus the browser-app dependency (Streamlit)
+uv pip install --python .\.venv\Scripts\python.exe -e ".[app]"
+
+# 3. Launch the app (opens in your browser at http://localhost:8501)
+.\.venv\Scripts\streamlit run streamlit_app.py
+```
+
+To stop the app, press `Ctrl+C` in the terminal.
+
+> BookMyShow and District are most reliable from an Indian residential
+> connection. If a provider is blocked, the app shows a clear note and still
+> returns whatever the other provider found.
+
+### How the UI, filters and backend communicate
+
+```
+Browser widgets  ->  Preferences (preferences.py, validated)
+                 ->  run_search (search.py)
+                       -> SeatService.fetch_shows        # live listings
+                       -> filters.eligible_shows         # city/date/theatre/language/time
+                       -> SeatService.fetch_seats + find_blocks   # adjacent seats, one show at a time
+                 ->  SearchResult  ->  recommended card + search summary
+```
+
+Presentation lives in the `app_ui/` package (one module per section: `styles`,
+`city_modal`, `movies`, `theatres`, `preferences_ui`, `results`, `state`,
+`assets`). Discovery and poster logic live in the backend package
+(`seatfinder/discovery.py`, `seatfinder/posters.py`) so they stay testable
+without Streamlit.
+
+### Movie posters (optional TMDB)
+
+Posters resolve in this order: a URL the provider already gave us → TMDB (only
+if a key is configured) → a title-aware SVG placeholder. TMDB is **optional**;
+without a key the app still works and shows placeholders.
+
+To enable TMDB posters, set an API key as an environment variable before
+launching (never hard-code it):
+
+```powershell
+$env:TMDB_API_KEY = "your_tmdb_v3_key"; .\.venv\Scripts\streamlit run streamlit_app.py
+```
+
+or add it to `.streamlit/secrets.toml` as `TMDB_API_KEY = "..."`. TMDB is used
+for images only; booking status always comes from the ticketing providers, never
+from TMDB. Attribution: *this product uses the TMDB API but is not endorsed or
+certified by TMDB.*
+
+### Movie discovery and honest booking status
+
+On first view of a city the catalogue **auto-loads once**; **Refresh movies**
+forces a re-discovery and shows a summary (count, sources, last-refreshed time,
+and whether the catalogue is live, partial or stale). A failed refresh keeps the
+previous catalogue and labels it stale rather than wiping it. The search box
+filters the loaded list instantly (no network per keystroke); a separate
+**Search all providers** button does an explicit, on-demand provider lookup for
+titles that are not in the loaded list.
+
+Movies are sorted into four honest tabs — **Now showing**, **Advance booking**,
+**Upcoming**, and (under *All movies*) **Status unverified** — because these are
+genuinely different states: a movie being *listed*, having *published
+showtimes*, having *open bookings*, and having *confirmed adjacent seats* are
+not the same thing. The only reliable booking signal without a seat-search per
+movie is District's own metadata, so a title we cannot verify stays
+"status unverified" and is never silently treated as "bookings closed".
+
+Provider reality (observed live from this project):
+
+- **BookMyShow** supplies the city-wide list via its explore page (an empty
+  query returns the current movie grid), but that listing exposes **no booking
+  flags and no poster images**. BMS-only titles are therefore "status
+  unverified" and use a placeholder/TMDB poster.
+- **District's** search is **keyword-based**: an empty query returns nothing, so
+  it cannot provide a bulk city list. A keyword search, however, returns the
+  **poster image, release date and booking flags** for a title. That is why the
+  **Search all providers** button enriches a selected title with District's
+  poster, booking status and content ID (so seat search can use both platforms).
+
+When a provider is unreachable the app shows the other provider's results and an
+honest "partial catalogue" note; it never fabricates a catalogue.
+
+### Restarting after a code change (important)
+
+Streamlit re-runs the page script on every interaction but does **not**
+re-import already-loaded library modules such as `seatfinder.service`. If you
+edit backend code while the server is running you must fully restart it,
+otherwise you can hit stale-import errors (this was the cause of the
+`search_movies() got an unexpected keyword argument 'limit'` error). To restart:
+
+```powershell
+# stop the running server with Ctrl+C in its terminal, then:
+.\.venv\Scripts\streamlit run streamlit_app.py
+```
+
+### City landmark assets
+
+The city picker uses original, outlined SVG landmark icons in `assets/cities/`
+(MIT-licensed, authored for this project — no third-party or BookMyShow artwork
+is copied). See `assets/README.md` for the full list and licensing.
+
+### Design system (Phase 1.6)
+
+The interface was re-implemented from a Figma design (file
+`MbBX3p5UfmppCcQkU8JHdC`, node `1:2`) inspected live through the Figma MCP
+tools. It is a minimal monochromatic dark theme (Tailwind "zinc" scale) in
+**Inter**, with white primary actions and restrained emerald status colour —
+the previous gold theme is gone. Design tokens live in `app_ui/styles.py`;
+Lucide-style icons (matching the Figma icon set) are inline SVG in
+`app_ui/icons.py`; the full-frame Figma export is kept for reference in
+`assets/reference/`. Movie posters still come from the live provider/TMDB
+integration, not from the Figma mockup images.
+
+Restart the Streamlit server after any code change (it caches imported
+modules): stop with `Ctrl+C`, then
+`.\.venv\Scripts\streamlit run streamlit_app.py`.
+
+## Development
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e '.[dev]'
+uvx ruff check src tests
+.venv/bin/pytest -q
+```
+
+On Windows (PowerShell) the equivalents are:
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -e ".[dev]"
+uvx ruff check src tests
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Tests are offline and use captured fixtures. `AGENTS.md` contains the
+non-interactive contract for coding agents.
+
+## License
+
+MIT
