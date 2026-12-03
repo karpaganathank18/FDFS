@@ -6,5 +6,17 @@ secondaryBackgroundColor = "#0c0c0c"
 textColor = "#e4e4e7"
 font = "sans serif"
 
+[server]
+# Development hot reload. Re-run the app automatically when a source file is
+# saved, so frontend edits (streamlit_app.py and the app_ui/* modules it
+# imports, including styles.py) appear in the browser without a manual restart.
+# Streamlit watches the main script and every imported *local* module, so a
+# saved change to those modules is re-imported on the next run.
+runOnSave = true
+# The polling watcher is the most reliable on Windows (it does not depend on
+# native filesystem events, which can be missed on some Windows setups / mapped
+# drives). It is a development convenience only and does not affect the worker.
+fileWatcherType = "poll"
+
 [browser]
 gatherUsageStats = false

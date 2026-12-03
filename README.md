@@ -449,6 +449,231 @@ Restart the Streamlit server after any code change (it caches imported
 modules): stop with `Ctrl+C`, then
 `.\.venv\Scripts\streamlit run streamlit_app.py`.
 
+## Alerts and mobile notifications (Phase 2)
+
+Phase 2 turns SeatFinder from a one-off search into a watcher. You save your
+preferences as an **alert**; a small **background worker** re-checks them on a
+schedule and sends a **mobile notification** the moment matching adjacent seats
+are confirmed. Booking and payment stay entirely with you: the worker is still
+read-only and never books, holds or pays for anything.
+
+### What it adds
+
+- **Create alert** on the Explore page. It saves a snapshot of your current
+  choices (movie, city, date, preferred theatres including ones you typed in by
+  hand, languages, time windows, adjacent-seat count). The alert is independent
+  afterwards, so switching movies on Explore never changes a saved alert. You
+  can create an alert even when nothing is listed yet, so you can watch an
+  upcoming film or a theatre whose bookings have not opened.
+- **My Alerts** page: counts (active / with confirmed matches / paused /
+  expired), one card per alert with its full preferences, last/next check and
+  live status, plus Edit, Pause, Resume, Check now, Delete and "Latest results".
+- **Activity** page: the real, stored history (checks, matches, notifications,
+  errors) with filters and IST timestamps. Nothing here is fabricated.
+- **Notifications** via [ntfy](https://ntfy.sh), with a "Send test
+  notification" button and honest delivery wording.
+
+### Architecture
+
+```
+Streamlit UI (streamlit_app.py)                 Background worker (seatfinder.worker)
+  create / edit / pause / delete alerts            loop: find due alerts, run the
+  show My Alerts, Activity, worker status           existing search, store results,
+        │                                            send notifications, heartbeat
+        │                                                     │
+        └──────────────►  SQLite database  ◄──────────────────┘
+                     (alerts, check_runs, notifications,
+                      worker_state, events)  — WAL mode
+```
+
+The UI and the worker are two separate programs that share one SQLite file.
+The UI never runs checks itself; "Check now" just brings an alert's next check
+forward so the already-running worker picks it up. This is why a worker is
+never started automatically on a Streamlit rerun.
+
+New backend modules (all under `src/seatfinder/`):
+
+- `alerts.py` — the alert model, preference snapshots, validation, expiry and
+  the match fingerprint used for de-duplication.
+- `storage.py` — the SQLite layer (schema, migrations, parameterised queries,
+  claiming, the notification outbox and the activity log).
+- `monitor.py` — the scheduler and per-alert check. It reuses the Phase 1
+  `search.run_search`; it adds no new seat logic.
+- `notifications.py` — the provider interface, the ntfy integration, a mock
+  provider for tests, booking-URL validation and the notification text.
+- `worker.py` — the background process: a single-instance lock, the loop, the
+  heartbeat and graceful shutdown.
+
+New UI modules under `app_ui/`: `alerts.py` (My Alerts), `activity.py`
+(Activity), `notification_settings.py` (worker status + notification config +
+test button).
+
+### Database
+
+The database lives in your per-user **data** directory (via `platformdirs`),
+for example `%LOCALAPPDATA%\seatfinder\alerts.db` on Windows. It is **outside**
+the project, so it is never committed to Git. Override the location with
+`SEATFINDER_DB_PATH` if you like (tests always point it at a temp file).
+
+- **Tables.** `alerts` (your saved preferences and schedule), `check_runs` (each
+  check's outcome and a result snapshot), `notifications` (a durable outbox so a
+  push is not lost on a temporary failure), `worker_state` (the heartbeat), and
+  `events` (the Activity log).
+- **Concurrency.** WAL journal mode plus a busy timeout let the UI and the
+  worker read/write the same file safely. Foreign keys are on, so deleting an
+  alert removes its checks, notifications and activity.
+- **Migrations.** The schema version is recorded in `PRAGMA user_version`, so
+  the schema can change later without losing your alerts.
+- **Privacy.** Only your preferences and activity are stored. Notification
+  tokens and provider cookies are **never** written to the database — they live
+  only in environment variables.
+
+### Running the app and the worker (two PowerShell terminals)
+
+Install the app + worker dependencies once (the worker needs no extra packages
+beyond the base install; Streamlit comes from the `app` extra):
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -e ".[app]"
+```
+
+**Terminal 1 — the browser app:**
+
+```powershell
+.\.venv\Scripts\streamlit run streamlit_app.py
+```
+
+**Terminal 2 — the background worker:**
+
+```powershell
+.\.venv\Scripts\python.exe -m seatfinder.worker
+```
+
+The worker prints a line each time it does something and writes a heartbeat the
+UI reads. Stop it with **Ctrl+C**; it shuts down cleanly and records that it
+stopped. Only one worker can run at a time — a second one exits immediately with
+a message instead of double-checking every alert.
+
+Useful worker flags: `--once` (run a single pass and exit, handy for a test or a
+scheduled task), `--tick <seconds>` (how often the scheduler wakes up; this is
+not the per-alert interval), `--db <path>` (override the database location).
+
+If the worker is not running, the My Alerts page shows a clear **"Monitoring
+worker is offline"** warning and never claims monitoring is active.
+
+### One-time setup and one-click startup (recommended, Windows)
+
+Phase 2.2 adds three PowerShell scripts in the project root so you configure
+Telegram **once** and then launch everything with a single command. Your bot
+token is stored in **Windows Credential Manager** — the same secure vault
+Windows uses for saved passwords — never in a file, the database, logs or Git.
+
+**First time — save your Telegram credentials securely:**
+
+```powershell
+.\setup.ps1
+```
+
+It asks for your **Bot Token** (typed hidden) and your **Chat ID**, verifies
+them against Telegram, optionally sends a test message, and saves them securely.
+Create a bot with **@BotFather** to get the token; get your numeric chat id from
+**@userinfobot**. You only do this once.
+
+**Every time — start FDFS with one command:**
+
+```powershell
+.\start.ps1
+```
+
+This loads the saved credentials, starts the background worker and the browser
+app with the *same* notification settings, and opens http://localhost:8501.
+Stop everything with **Ctrl+C** in that window.
+
+- `.\start.ps1 -NoNotify` runs monitoring **without** notifications (no
+  credentials required).
+- If port 8501 is already in use, FDFS reports the conflict and does **not**
+  start a second copy or kill the other program.
+- Only one worker runs at a time (the existing file lock enforces this).
+- If credentials are missing it prints setup instructions instead of pretending
+  notifications are configured.
+
+**Change, inspect or remove saved credentials:**
+
+```powershell
+.\setup.ps1                                                  # run again to update
+.\.venv\Scripts\python.exe -m seatfinder.setup_cli status    # show status (no secrets)
+.\.venv\Scripts\python.exe -m seatfinder.setup_cli remove    # delete saved credentials
+```
+
+**Stop FDFS:** the clean way is **Ctrl+C** in the window running `.\start.ps1`.
+If that window is gone, use:
+
+```powershell
+.\stop.ps1
+```
+
+`stop.ps1` stops only the worker and app that the launcher started (after
+confirming each is really an FDFS process) and never touches unrelated Python
+programs. Your alerts and notification history are always preserved.
+
+**Why this is safe:**
+
+- The token lives only in Windows Credential Manager under the service name
+  `FDFS`. It is never written to `.env`, SQLite, logs or Git.
+- `setup.ps1` reads the token with masked input and passes it to Python over
+  the pipe (stdin), never as a command-line argument.
+- `start.ps1` loads the token into memory and hands it to the worker and app as
+  environment variables *for that run only*; it is never printed.
+- The settings page shows only a **masked** chat id and "Saved securely on this
+  device". The bot token is never displayed.
+
+**Verify persistence:** run `.\setup.ps1` once, close **all** terminals, open a
+new PowerShell window, and run `.\start.ps1` — notifications are configured
+again with nothing to re-enter.
+
+The manual two-terminal commands above still work, and the environment-variable
+setup (`$env:SEATFINDER_TELEGRAM_BOT_TOKEN`, etc.) is still honoured for one-off
+sessions, so nothing from earlier phases breaks.
+
+### Secure notification setup (ntfy)
+
+Notifications are optional. Without them, monitoring still runs and results are
+still saved; you just will not get a push.
+
+1. Install the **ntfy** app on your phone (see
+   https://docs.ntfy.sh/subscribe/phone/) and pick a **long, unguessable topic
+   name**. Anyone who knows a public topic can read its messages, so treat the
+   name like a secret and prefer an access-controlled topic.
+2. Set environment variables **in the same terminal that runs the worker** (and
+   the app, if you want the "Send test notification" button to work):
+
+   ```powershell
+   $env:SEATFINDER_NTFY_TOPIC = "your-long-random-topic"
+   $env:SEATFINDER_NTFY_SERVER = "https://ntfy.sh"   # optional
+   $env:SEATFINDER_NTFY_TOKEN  = "tk_your_token"      # optional, for protected topics
+   ```
+
+   See `.env.example` for the full list. Never hard-code or commit these.
+3. Open **My Alerts → Notification settings & worker status → Send test
+   notification**. A successful response means the message was **accepted by the
+   notification service**, not that it definitely reached your phone.
+
+Remote delivery is HTTPS-only. A booking link in a notification is validated
+against the real BookMyShow / District hosts before it is included, and the
+notification never claims to open directly at payment.
+
+### Limitations
+
+- Live BookMyShow / District checks need an Indian residential connection, same
+  as Phase 1. Where a provider blocks automated access the worker records the
+  failure, backs off, and reports it rather than inventing "no seats".
+- A notification is "accepted by the service", not a guaranteed phone delivery.
+  Delivery uses a durable outbox with bounded retries; if a network response is
+  lost after the service accepted the message, a duplicate push is possible.
+- The worker is designed for a single local machine and a single user. Do not
+  expose the worker, the database or the Streamlit server to the public
+  internet.
+
 ## Development
 
 ```bash

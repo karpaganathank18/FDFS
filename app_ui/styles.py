@@ -407,5 +407,164 @@ a.sf-viewshow {{ display:inline-flex; align-items:center; gap:6px; border:1px so
 
 /* Status pill colours reused in notices */
 .sf-pill {{ font-size:11px; font-weight:600; padding:2px 8px; border-radius:4px; }}
+
+/* ---- Navigation buttons (Explore / My Alerts / Activity) ---- */
+div[class*="st-key-nav_explore"] button, div[class*="st-key-nav_alerts"] button,
+div[class*="st-key-nav_activity"] button {{
+  background:transparent; border:none; box-shadow:none; color:var(--muted);
+  font-size:13px; font-weight:500; padding:7px 13px; border-radius:8px; height:34px;
+}}
+div[class*="st-key-nav_explore"] button:hover, div[class*="st-key-nav_alerts"] button:hover,
+div[class*="st-key-nav_activity"] button:hover {{ color:var(--text); background:var(--surface-2); }}
+div[class*="st-key-nav_explore"] button[kind="primary"],
+div[class*="st-key-nav_alerts"] button[kind="primary"],
+div[class*="st-key-nav_activity"] button[kind="primary"] {{
+  background:var(--surface-2); color:var(--text); font-weight:600; border:none;
+}}
+/* Icon-only header buttons (bell / settings): SVG drawn as a CSS background. */
+div[class*="st-key-nav_bell"] button, div[class*="st-key-nav_settings"] button {{
+  width:38px; min-width:38px; height:34px; padding:0; color:transparent;
+  background-color:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+  background-repeat:no-repeat; background-position:center; background-size:16px 16px;
+}}
+div[class*="st-key-nav_bell"] button {{ background-image:url("{_data_uri("bell", MUTED)}"); }}
+div[class*="st-key-nav_settings"] button {{ background-image:url("{_data_uri("settings", MUTED)}"); }}
+div[class*="st-key-nav_bell"] button:hover, div[class*="st-key-nav_settings"] button:hover {{
+  border-color:var(--border-strong);
+}}
+
+/* ---- Alerts / Activity pages ---- */
+.sf-page-head {{ margin:18px 0 6px; }}
+.sf-stats {{ display:flex; gap:12px; flex-wrap:wrap; margin:12px 0 18px; }}
+.sf-stat {{ flex:1; min-width:150px; background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; padding:14px 16px; }}
+.sf-stat .v {{ font-size:24px; font-weight:800; color:var(--text); letter-spacing:-0.5px; }}
+.sf-stat .l {{ font-size:12px; color:var(--muted); margin-top:2px; }}
+
+.sf-worker {{ display:flex; align-items:center; gap:8px; font-size:12px; border-radius:10px;
+  padding:9px 14px; margin:6px 0 14px; border:1px solid var(--border); }}
+.sf-worker.on {{ background:var(--green-bg); border-color:var(--green-border); color:var(--green); }}
+.sf-worker.off {{ background:#2a1416; border-color:#7f1d1d; color:#f87171; }}
+.sf-worker .pulse {{ width:7px; height:7px; border-radius:50%; background:currentColor; }}
+
+.sf-acard-head {{ display:flex; gap:14px; align-items:flex-start; }}
+.sf-acard-head img {{ width:56px; height:80px; object-fit:cover; border-radius:8px;
+  border:1px solid var(--border-strong); background:#111; }}
+.sf-acard-name {{ font-size:16px; font-weight:700; color:var(--text); letter-spacing:-0.3px; }}
+.sf-acard-sub {{ font-size:12px; color:var(--muted); margin-top:2px; }}
+.sf-meta {{ display:flex; flex-wrap:wrap; gap:6px 18px; margin-top:12px; }}
+.sf-meta .cell {{ min-width:120px; }}
+.sf-meta .k {{ font-size:11px; color:var(--muted-2); }}
+.sf-meta .val {{ font-size:12px; color:var(--text-2); font-weight:500; }}
+
+.sf-astatus {{ font-size:11px; font-weight:600; padding:4px 10px; border-radius:20px;
+  border:1px solid var(--border-strong); color:var(--text-2); white-space:nowrap; }}
+.sf-astatus.match {{ background:var(--green-bg); border-color:var(--green-border); color:var(--green); }}
+.sf-astatus.paused {{ color:var(--muted); }}
+.sf-astatus.expired {{ color:var(--muted-2); }}
+.sf-astatus.error {{ background:#2a1416; border-color:#7f1d1d; color:#f87171; }}
+.sf-astatus.checking {{ background:#30250F; border-color:rgba(251,191,36,0.3); color:#FBBF24; }}
+
+.sf-evt {{ display:flex; gap:10px; align-items:baseline; padding:9px 2px;
+  border-bottom:1px solid var(--border); }}
+.sf-evt .when {{ font-size:11px; color:var(--muted-2); min-width:132px; }}
+.sf-evt .msg {{ font-size:13px; color:var(--text-2); flex:1; }}
+.sf-evt .dot {{ width:7px; height:7px; border-radius:50%; margin-top:5px; }}
+.sf-evt .dot.match {{ background:var(--green); }}
+.sf-evt .dot.notification {{ background:#60a5fa; }}
+.sf-evt .dot.error {{ background:#f87171; }}
+.sf-evt .dot.activity {{ background:var(--muted-2); }}
+
+/* ====================================================================== */
+/* Phase 2.3 polish: shared components, compact status, responsive rules  */
+/* ====================================================================== */
+
+/* Compact status dot (monitoring indicator, pills) */
+.sf-sdot {{ width:8px; height:8px; border-radius:50%; background:var(--muted-2);
+  display:inline-block; flex:0 0 auto; }}
+.sf-sdot.match {{ background:var(--green); }}
+.sf-sdot.checking, .sf-sdot.paused {{ background:#FBBF24; }}
+.sf-sdot.error {{ background:#f87171; }}
+.sf-sdot.expired {{ background:var(--muted-2); }}
+
+/* Compact monitoring indicator (replaces the big banner) */
+.sf-monitor {{ display:flex; align-items:center; gap:9px; font-size:13px;
+  color:var(--text-2); padding:2px 0; margin:2px 0 16px; flex-wrap:wrap; }}
+.sf-monitor .label {{ font-weight:600; color:var(--text); }}
+.sf-monitor .sub {{ color:var(--muted-2); font-size:12px; }}
+.sf-monitor.off .label {{ color:#f87171; }}
+
+/* Empty states */
+.sf-empty {{ border:1px dashed var(--border-strong); border-radius:16px;
+  padding:40px 24px; text-align:center; background:var(--surface); margin:8px 0 16px; }}
+.sf-empty-ic {{ color:var(--muted); display:flex; justify-content:center; margin-bottom:12px; }}
+.sf-empty-t {{ font-size:16px; font-weight:700; color:var(--text); }}
+.sf-empty-b {{ font-size:13px; color:var(--muted); margin:6px auto 0; max-width:440px; line-height:19px; }}
+
+/* Compact inline notices (small, not full-width banners) */
+.sf-inline-notice {{ font-size:12px; color:var(--muted); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; margin:4px 0; background:var(--surface); }}
+.sf-inline-notice.match {{ color:var(--green); border-color:var(--green-border); background:var(--green-bg); }}
+.sf-inline-notice.error {{ color:#f87171; border-color:#7f1d1d; background:#2a1416; }}
+.sf-inline-notice.checking {{ color:#FBBF24; border-color:rgba(251,191,36,0.3); background:#30250F; }}
+
+/* Alert match highlight */
+.sf-match {{ border:1px solid var(--green-border); background:var(--green-bg);
+  border-radius:12px; padding:14px 16px; margin-top:12px; }}
+.sf-match .mhead {{ display:flex; align-items:center; gap:8px; color:var(--green);
+  font-weight:700; font-size:13px; }}
+.sf-match .mrow {{ display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px;
+  font-size:13px; color:var(--text-2); }}
+.sf-match .mrow b {{ color:var(--text); font-weight:600; }}
+a.sf-book {{ display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  margin-top:12px; background:#fff; color:#09090b !important; border-radius:10px;
+  padding:10px 18px; font-weight:700; font-size:13px; text-decoration:none; }}
+.sf-match .note {{ color:var(--muted-2); font-size:11px; margin-top:8px; }}
+
+/* Compact theatre-result rows (Latest results) */
+.sf-tresult {{ display:flex; align-items:center; gap:10px; padding:7px 0;
+  border-bottom:1px solid var(--border); font-size:13px; }}
+.sf-tresult:last-child {{ border-bottom:none; }}
+.sf-tresult .prio {{ color:var(--muted-2); font-size:11px; min-width:20px; }}
+.sf-tresult .name {{ color:var(--text-2); flex:1; min-width:0; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }}
+.sf-tresult .oc {{ font-size:12px; white-space:nowrap; }}
+.sf-tresult .oc.match {{ color:var(--green); }}
+.sf-tresult .oc.warn {{ color:#FBBF24; }}
+.sf-tresult .oc.err {{ color:#f87171; }}
+.sf-tresult .oc.muted {{ color:var(--muted); }}
+
+/* Activity date group heading */
+.sf-day {{ font-size:12px; font-weight:600; color:var(--muted); margin:16px 0 2px;
+  letter-spacing:.2px; }}
+
+/* Notification settings: connection / credential rows */
+.sf-conn {{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-2); margin:3px 0; }}
+.sf-conn.good {{ color:var(--green); }}
+.sf-conn.bad {{ color:#f87171; }}
+.sf-conn .sf-sdot {{ margin:0; }}
+
+/* Keyboard focus visibility (accessibility) */
+.stButton > button:focus-visible,
+a.sf-book:focus-visible, a.sf-booking:focus-visible, a.sf-viewshow:focus-visible {{
+  outline:2px solid var(--green); outline-offset:2px;
+}}
+
+/* ---- Responsive refinements (carousel keeps its own horizontal scroll) ---- */
+@media (max-width: 1024px) {{
+  .block-container {{ padding-left:18px; padding-right:18px; }}
+}}
+@media (max-width: 768px) {{
+  .sf-nav {{ gap:14px; }}
+  .sf-h1 {{ font-size:24px; line-height:30px; }}
+  .sf-stat {{ min-width:calc(50% - 6px); }}
+  .sf-meta .cell {{ min-width:calc(50% - 9px); }}
+}}
+@media (max-width: 480px) {{
+  .sf-stat {{ min-width:100%; }}
+  .sf-acard-head img {{ width:48px; height:68px; }}
+  .sf-meta .cell {{ min-width:100%; }}
+  .sf-evt .when {{ min-width:96px; }}
+}}
 </style>
 """

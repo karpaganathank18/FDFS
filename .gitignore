@@ -19,6 +19,16 @@ htmlcov/
 .streamlit/secrets.toml
 *.pem
 
+# Alert database (kept in the per-user data dir; never commit user data) and
+# the worker's single-instance lock. These patterns are belt-and-braces in case
+# a local path override puts them in the project tree.
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+worker.lock
+
 # Windows system files
 Thumbs.db
 

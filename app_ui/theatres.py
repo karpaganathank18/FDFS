@@ -12,6 +12,7 @@ from seatfinder.errors import SeatfinderError
 from seatfinder.preferences import SelectedMovie
 from seatfinder.service import SeatService
 
+from . import catalog_refresh, theatre_catalog
 from .icons import icon
 
 
@@ -164,28 +165,359 @@ def _available(
     return [groups[key] for key in order]
 
 
+def _identity(name: str, city: str | None) -> frozenset:
+    """Alias-aware canonical identity for a venue (bridges verified spellings).
+
+    Delegates to the catalogue so the dialog and the catalogue agree on when two
+    names are the same physical theatre. Distinct branches keep distinct keys.
+    """
+    return theatre_catalog.canonical_key(name, city)
+
+
+def _append_unique(selected: list[str], chosen: list[str], city: str | None) -> None:
+    """Append chosen names to the preferred list, skipping identity duplicates.
+
+    Existing selections, their order and their priorities are untouched; new
+    theatres land at the end, where the user can reorder them.
+    """
+    keys = {_identity(n, city) for n in selected}
+    for name in chosen:
+        key = _identity(name, city)
+        if key and key not in keys:
+            selected.append(name)
+            keys.add(key)
+
+
+def _not_listed(
+    catalogue: list[str],
+    first_section: list[str],
+    selected: list[str],
+    city: str | None,
+) -> list[str]:
+    """Known city theatres minus those already shown in the discovered/saved
+    section and minus already-selected ones (de-duplicated by venue identity).
+
+    This is the "known city theatres - currently listed = not currently listed"
+    rule. Excluding the first section guarantees no duplicate between the two
+    dropdowns and the preferred list.
+    """
+    exclude = {_identity(n, city) for n in first_section}
+    exclude |= {_identity(n, city) for n in selected}
+    out: list[str] = []
+    seen: set[frozenset] = set()
+    for name in catalogue:
+        key = _identity(name, city)
+        if not key or key in exclude or key in seen:
+            continue
+        seen.add(key)
+        out.append(name)
+    return out
+
+
+def _picker(
+    prefix: str,
+    available: list[str],
+    city: str | None,
+    *,
+    sig: tuple | None,
+    height: int,
+    empty_msg: str,
+) -> list[str]:
+    """A searchable checkbox multi-select with Select-all; returns chosen names.
+
+    Mirrors the discovered-section control but uses its own ``prefix`` for every
+    widget key, so the two sections never share selection state. Selections
+    survive a filter change (chosen is read from the full ``available`` list).
+    """
+    ss = st.session_state
+    sa_key = f"{prefix}_sel_all"
+    sa_prev_key = f"_{prefix}_sa_prev"
+    sig_key = f"_{prefix}_sig"
+    chk_prefix = f"{prefix}_chk_"
+
+    query = st.text_input(
+        "Search",
+        key=f"{prefix}_search",
+        placeholder="Filter by name...",
+        label_visibility="collapsed",
+    )
+    needle = (query or "").strip().lower()
+    shown = [n for n in available if needle in n.lower()] if needle else available
+
+    curr_sa = ss.get(sa_key, False)
+    prev_sa = ss.get(sa_prev_key, curr_sa)
+    sa_clicked = curr_sa != prev_sa
+
+    # Discard stale checkbox state when the movie/city/date context changes.
+    if sig != ss.get(sig_key):
+        for key in [k for k in ss if k.startswith(chk_prefix)]:
+            del ss[key]
+        ss[sa_key] = False
+        ss[sa_prev_key] = False
+        ss[sig_key] = sig
+        curr_sa = False
+        sa_clicked = False
+
+    if sa_clicked:
+        for name in shown:
+            ss[f"{chk_prefix}{name}"] = curr_sa
+        ss[sa_prev_key] = curr_sa
+    else:
+        all_shown = bool(shown) and all(
+            ss.get(f"{chk_prefix}{n}", False) for n in shown
+        )
+        ss[sa_key] = all_shown
+        ss[sa_prev_key] = all_shown
+
+    label = "Select all matching" if needle else "Select all"
+    with st.container(height=height):
+        if not available:
+            st.caption(empty_msg)
+        elif not shown:
+            st.caption("No theatres match your search.")
+        else:
+            st.checkbox(label, key=sa_key)
+            st.markdown(
+                "<div style='border-top:1px solid #27272a;margin:4px 0 6px'></div>",
+                unsafe_allow_html=True,
+            )
+            for name in shown:
+                st.checkbox(name, key=f"{chk_prefix}{name}")
+    return [n for n in available if ss.get(f"{chk_prefix}{n}", False)]
+
+
+def _catalogue_meta_caption(city: str | None, movies_pending: int = 0) -> None:
+    """Compact, honest catalogue status line (size, coverage, build progress).
+
+    Shows how many theatres are known from actual discovery, the per-provider
+    split when available, and whether more movies are still being processed.
+    Never claims completeness — the catalogue is a non-exhaustive union built
+    from whatever has been discovered so far.
+    """
+    try:
+        meta = theatre_catalog.catalogue_metadata(city)
+    except Exception:  # noqa: BLE001 - the catalogue is a convenience only
+        return
+    total = meta.get("total_count", meta.get("count", 0))
+    bits = [f"Catalogue: {total} known theatre(s)"]
+    if meta.get("provider_verified_count"):
+        bits.append(f"BookMyShow {meta['bms_count']}")
+        bits.append(f"District {meta['district_count']}")
+    else:
+        bits.append("coverage building")
+    if movies_pending > 0:
+        bits.append(f"{movies_pending} movie(s) still to discover")
+    elif total > 0:
+        updated = meta.get("last_updated")
+        if updated:
+            bits.append(f"updated {updated[:10]}")
+    bits.append("non-exhaustive")
+    st.caption(" · ".join(bits))
+
+
 @st.cache_data(ttl=600, show_spinner=False)
-def _discover_cached(
+def _provider_discover_cached(
     _service: SeatService,
     city: str,
+    title: str,
     bms: str | None,
     bms_slug: str | None,
     district: str | None,
     district_slug: str | None,
-    date: str,
-) -> list[str]:
-    """Cached venue discovery for one (city, movie, date). ``_service`` is not
-    hashed; the cache key is the city + provider IDs + date, so a different
-    movie or date is a different cache entry (never cross-contaminated)."""
-    selected = SelectedMovie(
-        title="",
+) -> dict[str, list[str]]:
+    """Cached provider-attributed discovery for one (city, movie). ``_service``
+    is not hashed; the cache key is city + title + provider IDs, so each movie
+    is fetched once per TTL and a Streamlit rerun reuses the result.
+
+    ``title`` must be the actual movie title so that District can resolve the
+    movie by keyword search when no ``district`` content ID is available yet.
+    """
+    movie = SelectedMovie(
+        title=title,
         bms_event_code=bms,
         bms_slug=bms_slug,
         district_content_id=district,
         district_slug=district_slug,
     )
-    names, _warnings = search.discover_venues(_service, city, selected, date)
-    return names
+    return catalog_refresh.discover_by_provider(_service, city, movie)
+
+
+def _provider_discover(
+    service: SeatService, city: str, movie: SelectedMovie
+) -> dict[str, list[str]]:
+    return _provider_discover_cached(
+        service,
+        city,
+        movie.title,
+        movie.bms_event_code,
+        movie.bms_slug,
+        movie.district_content_id,
+        movie.district_slug,
+    )
+
+
+def _provider_warning_note(warnings: list[dict]) -> str:
+    """A compact note about provider-level failures, shown next to the count.
+
+    If District failed to find the movie (typically because it has no District
+    listing or the network is unavailable), say so explicitly rather than letting
+    the user assume all 0 District theatres means District has no listings.
+    """
+    district_errors = [w for w in warnings if w.get("platform") == "district"]
+    if not district_errors:
+        return ""
+    codes = {w.get("code", "") for w in district_errors}
+    if "CONTENT_NOT_LISTED" in codes:
+        return "(District: movie not listed)"
+    return "(District: unavailable)"
+
+
+_AUTO_POPULATE_BATCH = 5  # max new movies to process per dialog open
+
+
+def _auto_populate_catalogue(
+    service: SeatService,
+    city: str | None,
+    skip_title: str,
+    skip_bms: str | None,
+    skip_district: str | None,
+) -> None:
+    """Discover venues from other loaded movies and record them in the catalogue.
+
+    Called every time the Add-theatres dialog opens.  Uses the existing
+    per-movie TTL cache (``_provider_discover_cached``, 10-min Streamlit cache)
+    so each movie is fetched at most once per session; cache hits return in
+    milliseconds.  Processes at most ``_AUTO_POPULATE_BATCH`` previously-unseen
+    movies per dialog open to keep the dialog responsive; subsequent opens
+    continue where this one left off.
+
+    Results are recorded with provider attribution so that coverage metadata
+    (BookMyShow N / District N) reflects actual discoveries rather than the
+    unverified bundled seed.
+    """
+    if not city:
+        return
+    ss = st.session_state
+    # City-scoped processed set so switching cities re-processes that city's movies.
+    processed: set = ss.setdefault(f"_cat_proc_{city}", set())
+    cards = ss.get("movie_cards", [])
+    new = 0
+    for card in cards:
+        if new >= _AUTO_POPULATE_BATCH:
+            break
+        try:
+            movie = card.to_selected_movie()
+            if not movie.is_resolvable():
+                continue
+        except Exception:  # noqa: BLE001 S112 - skip malformed cards, continue is intentional
+            continue
+        key = (movie.bms_event_code, movie.district_content_id)
+        # Skip the movie already shown in the first section.
+        if key == (skip_bms, skip_district):
+            continue
+        if key in processed:
+            continue
+        processed.add(key)
+        new += 1
+        try:
+            grouped = _provider_discover_cached(
+                service,
+                city,
+                movie.title,
+                movie.bms_event_code,
+                movie.bms_slug,
+                movie.district_content_id,
+                movie.district_slug,
+            )
+            for prov, pnames in grouped.items():
+                if pnames:
+                    theatre_catalog.record_theatres(city, pnames, provider=prov)
+        except Exception:  # noqa: BLE001 S110 - catalogue is best-effort, pass is intentional
+            pass
+
+
+def _not_listed_section(
+    not_listed: list[str],
+    city: str | None,
+    selected: list[str],
+    sig: tuple | None,
+    discovery_ok: bool,
+    movies_pending: int = 0,
+) -> None:
+    """Second dropdown: known city theatres not currently listed for this movie."""
+    st.markdown(
+        "<div class='sf-label' style='margin-top:12px'>Theatres not yet listed</div>",
+        unsafe_allow_html=True,
+    )
+    _catalogue_meta_caption(city, movies_pending)
+    note = (
+        "Select theatres to monitor — known theatres in this city not currently "
+        "listed for this movie and date."
+        if discovery_ok
+        else "Listing status unknown: current listings could not be checked. "
+        "These are known theatres in this city."
+    )
+    st.markdown(
+        f"<div class='sf-desc' style='color:#FBBF24'>{html.escape(note)}</div>",
+        unsafe_allow_html=True,
+    )
+    empty_msg = (
+        "Catalogue is building — more theatres appear as you open this dialog "
+        "while movies are loaded."
+        if movies_pending > 0
+        else "No other known theatres for this city yet. Use 'Add manually'."
+    )
+    chosen = _picker(
+        "modal_nl",
+        not_listed,
+        city,
+        sig=sig,
+        height=160,
+        empty_msg=empty_msg,
+    )
+    st.caption(
+        f"{len(chosen)} selected · {len(not_listed)} known theatre(s) not "
+        "currently listed · catalogue may be incomplete"
+    )
+    if st.button(
+        "Add selected theatres to monitor",
+        type="primary",
+        use_container_width=True,
+        key="add_selected_nl",
+        disabled=not chosen,
+    ):
+        _append_unique(selected, chosen, city)
+        st.rerun()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _discover_cached(
+    _service: SeatService,
+    city: str,
+    title: str,
+    bms: str | None,
+    bms_slug: str | None,
+    district: str | None,
+    district_slug: str | None,
+    date: str,
+) -> tuple[list[str], list[dict]]:
+    """Cached venue discovery for one (city, movie, date). ``_service`` is not
+    hashed; the cache key is city + title + provider IDs + date, so a different
+    movie or date is a different cache entry.
+
+    ``title`` must be the actual movie title so that District can resolve the
+    movie by keyword search when no ``district`` content ID is available yet.
+    Returns ``(venue_names, provider_warnings)`` so the caller can surface
+    District failures rather than silently treating them as zero theatres.
+    """
+    selected = SelectedMovie(
+        title=title,
+        bms_event_code=bms,
+        bms_slug=bms_slug,
+        district_content_id=district,
+        district_slug=district_slug,
+    )
+    return search.discover_venues(_service, city, selected, date)
 
 
 @st.dialog("Add theatres")
@@ -203,15 +535,17 @@ def _add_dialog(
     city = ss.get("city")
     sig = _discovery_sig(movie, date_str)
     names: list[str] = []
+    discovery_ok = False
 
     if movie is None or not movie.is_resolvable():
         st.caption("Pick a movie with a provider identifier to discover theatres.")
     else:
         try:
             with st.spinner("Finding theatres..."):
-                names = _discover_cached(
+                names, disc_warnings = _discover_cached(
                     service,
                     city,
+                    movie.title,
                     movie.bms_event_code,
                     movie.bms_slug,
                     movie.district_content_id,
@@ -219,8 +553,11 @@ def _add_dialog(
                     date_str,
                 )
             ss.discovered = {"sig": sig, "names": names}
+            discovery_ok = True
+            provider_note = _provider_warning_note(disc_warnings)
             st.caption(
                 f"{len(names)} theatre(s) discovered for this movie on {date_str}."
+                + (f" {provider_note}" if provider_note else "")
             )
         except SeatfinderError as exc:
             ss.discovered = {"sig": sig, "names": []}
@@ -315,22 +652,66 @@ def _add_dialog(
         key="add_selected",
         disabled=not chosen,
     ):
-        selected_keys = {_canon(n, city) for n in selected}
-        for name in chosen:
-            if _canon(name, city) not in selected_keys:
-                selected.append(name)
-                selected_keys.add(_canon(name, city))
+        _append_unique(selected, chosen, city)
         st.rerun()
 
-    st.divider()
-    typed = st.text_input("Add a theatre not listed", key="theatre_typed")
-    save_perm = st.checkbox(
-        "Also save as a permanent favourite for this city", key="theatre_save_perm"
+    # --- Second section: known theatres not currently listed ----------------
+    # Auto-populate the master catalogue from other loaded movies before showing
+    # the second dropdown.  Uses the per-movie TTL cache so each movie is fetched
+    # at most once per 10 minutes; previously cached results return instantly.
+    _auto_populate_catalogue(
+        service,
+        city,
+        movie.title if movie is not None else "",
+        movie.bms_event_code if movie is not None else None,
+        movie.district_content_id if movie is not None else None,
     )
-    if st.button("Add typed theatre", use_container_width=True, key="add_typed"):
-        name = (typed or "").strip()
-        if name and _canon(name, city) not in {_canon(n, city) for n in selected}:
-            selected.append(name)
-            if save_perm and name not in ss.theatre_options:
-                ss.theatre_options.append(name)
-            st.rerun()
+    # Record current-movie venues + favourites + selections (existing behaviour).
+    try:
+        theatre_catalog.record_theatres(
+            city, [*names, *ss.get("theatre_options", []), *selected]
+        )
+        catalogue = theatre_catalog.known_theatres(city)
+    except Exception:  # noqa: BLE001 - the catalogue is a convenience only
+        catalogue = []
+    not_listed = _not_listed(catalogue, available, selected, city)
+
+    # Count movies still pending auto-discovery for the compact status line.
+    ss_proc = ss.get(f"_cat_proc_{city}", set())
+    current_key = (
+        movie.bms_event_code if movie is not None else None,
+        movie.district_content_id if movie is not None else None,
+    )
+    total_resolvable = 0
+    for c in ss.get("movie_cards", []):
+        try:
+            m = c.to_selected_movie()
+            if (
+                m.is_resolvable()
+                and (m.bms_event_code, m.district_content_id) != current_key
+            ):
+                total_resolvable += 1
+        except Exception:  # noqa: BLE001 S110
+            pass
+    movies_pending = max(0, total_resolvable - len(ss_proc))
+
+    _not_listed_section(not_listed, city, selected, sig, discovery_ok, movies_pending)
+
+    st.divider()
+    with st.expander("Can't find your theatre? Add manually"):
+        st.caption(
+            "Type a theatre name exactly as the provider lists it. A manually "
+            "entered name is unverified until a matching show appears."
+        )
+        typed = st.text_input("Add a theatre not listed", key="theatre_typed")
+        save_perm = st.checkbox(
+            "Also save as a permanent favourite for this city",
+            key="theatre_save_perm",
+        )
+        if st.button("Add typed theatre", use_container_width=True, key="add_typed"):
+            name = (typed or "").strip()
+            if name and _canon(name, city) not in {_canon(n, city) for n in selected}:
+                selected.append(name)
+                if save_perm and name not in ss.theatre_options:
+                    ss.theatre_options.append(name)
+                st.rerun()

@@ -44,6 +44,7 @@ def _no_date_network(monkeypatch):
     # boundary (the District search). Real poster/status logic stays testable.
     monkeypatch.setattr(movies, "_district_lookup", lambda *a, **k: [])
     thr._discover_cached.clear()
+    thr._provider_discover_cached.clear()
 
 
 def _fresh(**session):
@@ -78,6 +79,12 @@ def test_default_movie_is_selected_and_resolvable():
     at = _fresh()
     assert at.session_state["selected_movie_key"] == "avengers doomsday"
     assert at.session_state["movie_cards"][0].to_selected_movie().is_resolvable()
+
+
+def test_nav_shows_fdfs_brand():
+    at = _fresh()
+    markdown = " ".join(m.value for m in at.markdown)
+    assert "FDFS" in markdown  # user-facing brand is FDFS
 
 
 def test_opening_city_dialog_shows_popular_cities():
@@ -880,3 +887,420 @@ def test_dialog_stale_selections_cleared_on_movie_switch(monkeypatch):
     for t in theatres:
         assert not at.session_state.get(f"modal_chk_{t}", False)
     assert at.session_state.get("modal_sel_all") is False
+
+
+# ---------------------------------------------------------------------------
+# "Theatres not yet listed" second dropdown (city theatre catalogue)
+# ---------------------------------------------------------------------------
+
+
+def _dialog_with_catalogue(
+    monkeypatch, tmp_path, *, discovered, city="Chennai", catalogue_names, **extra
+):
+    """Open the Add theatres dialog with a controlled discovery result and a
+    pre-seeded, isolated city catalogue."""
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+    theatre_catalog.record_theatres(city, catalogue_names)
+    monkeypatch.setattr(
+        search, "discover_venues", lambda *a, **k: (list(discovered), [])
+    )
+    at = _fresh(
+        movie_cards=[_card("Avengers: Doomsday", district_content_id="176735")],
+        selected_movie_key="avengers doomsday",
+        selected_theatres=extra.pop("selected_theatres", []),
+        theatre_options=extra.pop("theatre_options", []),
+        pref_date=_DIALOG_DATE,
+        **extra,
+    )
+    at.button(key="open_add").click().run()
+    return at
+
+
+def test_second_dropdown_empty_on_fresh_install(monkeypatch, tmp_path):
+    # On fresh install with no discovery, the seed is NOT used to populate
+    # the second dropdown. The user sees the manual-entry fallback instead.
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+    monkeypatch.setattr(search, "discover_venues", lambda *a, **k: ([], []))
+    at = _fresh(
+        movie_cards=[_card("Avengers: Doomsday", district_content_id="176735")],
+        selected_movie_key="avengers doomsday",
+        selected_theatres=[],
+        theatre_options=[],
+        pref_date=_DIALOG_DATE,
+    )
+    at.button(key="open_add").click().run()
+    # No seed-derived checkboxes in second dropdown.
+    nl_checks = [k for k in at.session_state if k.startswith("modal_nl_chk_")]
+    assert nl_checks == [], f"Expected empty second dropdown, got: {nl_checks}"
+    # Manual-entry fallback is still present.
+    assert "theatre_typed" in at.session_state
+
+
+def test_second_dropdown_lists_known_undiscovered_theatres(monkeypatch, tmp_path):
+    at = _dialog_with_catalogue(
+        monkeypatch,
+        tmp_path,
+        discovered=["Devi Cinemas"],  # the only theatre listed for this movie now
+        catalogue_names=["Kamala Cinemas", "Rakki Cinemas", "Devi Cinemas"],
+    )
+    # Known-but-not-listed theatres appear in the second dropdown.
+    assert "modal_nl_chk_Kamala Cinemas" in at.session_state
+    assert "modal_nl_chk_Rakki Cinemas" in at.session_state
+    # The currently discovered theatre is in the first section, not the second.
+    assert "modal_chk_Devi Cinemas" in at.session_state
+    assert "modal_nl_chk_Devi Cinemas" not in at.session_state
+
+
+def test_second_dropdown_is_city_isolated(monkeypatch, tmp_path):
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+    theatre_catalog.record_theatres("Chennai", ["Kamala Cinemas"])
+    theatre_catalog.record_theatres("Mumbai", ["PVR Phoenix"])
+    monkeypatch.setattr(search, "discover_venues", lambda *a, **k: ([], []))
+    at = _fresh(
+        movie_cards=[_card("Avengers: Doomsday", district_content_id="176735")],
+        selected_movie_key="avengers doomsday",
+        selected_theatres=[],
+        theatre_options=[],
+        pref_date=_DIALOG_DATE,
+    )
+    at.button(key="open_add").click().run()
+    assert "modal_nl_chk_Kamala Cinemas" in at.session_state  # Chennai catalogue
+    assert "modal_nl_chk_PVR Phoenix" not in at.session_state  # Mumbai's, not shown
+
+
+def test_alias_of_discovered_theatre_excluded_from_second_dropdown(
+    monkeypatch, tmp_path
+):
+    # When a theatre is in the first dropdown under its provider-returned name,
+    # an alias-matched spelling from the learned catalogue must NOT also appear
+    # in the second dropdown.
+    at = _dialog_with_catalogue(
+        monkeypatch,
+        tmp_path,
+        discovered=["AGS Cinemas OMR: Navlur"],
+        # Both an alias-bridged spelling and a genuinely different venue are learned.
+        catalogue_names=["AGS Cinemas: OMR Navalur", "INOX: Marina Mall, OMR"],
+    )
+    # Discovered name is in first section.
+    assert "modal_chk_AGS Cinemas OMR: Navlur" in at.session_state
+    # No AGS OMR entry in second dropdown (alias resolves to same identity).
+    ags_omr_in_second = [
+        k
+        for k in at.session_state
+        if k.startswith("modal_nl_chk_") and "ags" in k.lower() and "omr" in k.lower()
+    ]
+    assert ags_omr_in_second == []
+    # A genuinely different learned venue is still offered.
+    assert "modal_nl_chk_INOX: Marina Mall, OMR" in at.session_state
+
+
+def test_alias_of_selected_theatre_excluded_from_second_dropdown(monkeypatch, tmp_path):
+    # An alias-matched learned entry must not re-appear in the second dropdown
+    # when the same venue is already in the selected list under its provider name.
+    at = _dialog_with_catalogue(
+        monkeypatch,
+        tmp_path,
+        discovered=[],
+        # Seed spelling is in learned catalogue; provider spelling is selected.
+        catalogue_names=["AGS Cinemas: OMR Navalur"],
+        selected_theatres=["AGS Cinemas OMR: Navlur"],
+    )
+    ags_omr_in_second = [
+        k
+        for k in at.session_state
+        if k.startswith("modal_nl_chk_") and "ags" in k.lower() and "omr" in k.lower()
+    ]
+    assert (
+        ags_omr_in_second == []
+    )  # alias-resolved identity excluded from second dropdown
+
+
+def test_discovered_theatre_not_duplicated_in_second_dropdown(monkeypatch, tmp_path):
+    at = _dialog_with_catalogue(
+        monkeypatch,
+        tmp_path,
+        discovered=["Kamala Cinemas"],  # this movie now lists Kamala
+        catalogue_names=["Kamala Cinemas", "Rakki Cinemas"],
+    )
+    # Kamala moved into the discovered section; it must not also appear below.
+    assert "modal_chk_Kamala Cinemas" in at.session_state
+    assert "modal_nl_chk_Kamala Cinemas" not in at.session_state
+    assert "modal_nl_chk_Rakki Cinemas" in at.session_state
+
+
+def test_second_dropdown_stale_selections_cleared_on_context_change(
+    monkeypatch, tmp_path
+):
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+    theatre_catalog.record_theatres("Chennai", ["Kamala Cinemas", "Rakki Cinemas"])
+    monkeypatch.setattr(search, "discover_venues", lambda *a, **k: ([], []))
+    at = _fresh(
+        movie_cards=[_card("Avengers: Doomsday", district_content_id="176735")],
+        selected_movie_key="avengers doomsday",
+        selected_theatres=[],
+        theatre_options=[],
+        pref_date=_DIALOG_DATE,
+        # Stale second-section state from a different movie/date context.
+        **{
+            "modal_nl_chk_Kamala Cinemas": True,
+            "modal_nl_chk_Rakki Cinemas": True,
+            "modal_nl_sel_all": True,
+            "_modal_nl_sa_prev": True,
+            "_modal_nl_sig": ("Chennai", None, "OLD_ID", "2026-12-17"),
+        },
+    )
+    at.button(key="open_add").click().run()
+    assert not at.session_state.get("modal_nl_chk_Kamala Cinemas", False)
+    assert not at.session_state.get("modal_nl_chk_Rakki Cinemas", False)
+
+
+def test_discovery_failure_shows_listing_status_unknown(monkeypatch, tmp_path):
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+
+    def boom(*a, **k):
+        raise UpstreamError("provider down")
+
+    monkeypatch.setattr(search, "discover_venues", boom)
+    at = _fresh(
+        movie_cards=[_card("Avengers: Doomsday", district_content_id="176735")],
+        selected_movie_key="avengers doomsday",
+        selected_theatres=[],
+        theatre_options=[],
+        pref_date=_DIALOG_DATE,
+    )
+    at.button(key="open_add").click().run()
+    md = " ".join(m.value for m in at.markdown)
+    assert "Listing status unknown" in md
+    # Must never claim bookings are definitely closed when discovery failed.
+    assert "no bookings" not in md.lower()
+    assert "not opened" not in md.lower()
+
+
+def test_manual_entry_still_available_in_collapsed_section(monkeypatch, tmp_path):
+    at = _dialog_with_catalogue(
+        monkeypatch, tmp_path, discovered=[], catalogue_names=[]
+    )
+    # The manual fallback (and its permanent-favourite option) is still present.
+    assert any(b.key == "add_typed" for b in at.button)
+    assert "theatre_typed" in at.session_state
+    assert "theatre_save_perm" in at.session_state
+
+
+# -- pure helper logic (no Streamlit interaction needed) -------------------- #
+
+
+def test_append_unique_preserves_priority_and_dedupes():
+    from app_ui import theatres as thr
+
+    selected = ["Kamala Cinemas", "Vijay Park Multiplex"]
+    thr._append_unique(selected, ["Devi Cinemas", "kamala cinemas"], "Chennai")
+    # Existing order/priority preserved; new appended; canonical duplicate skipped.
+    assert selected == ["Kamala Cinemas", "Vijay Park Multiplex", "Devi Cinemas"]
+
+
+def test_not_listed_excludes_discovered_and_selected():
+    from app_ui import theatres as thr
+
+    catalogue = ["Kamala Cinemas", "Rakki Cinemas", "Devi Cinemas", "Ega Cinemas"]
+    first_section = ["Devi Cinemas"]  # shown in the discovered/saved section
+    selected = ["Ega Cinemas"]  # already a preferred theatre
+    out = thr._not_listed(catalogue, first_section, selected, "Chennai")
+    assert out == ["Kamala Cinemas", "Rakki Cinemas"]
+
+
+def test_not_listed_keeps_similar_branches_distinct():
+    from app_ui import theatres as thr
+
+    catalogue = ["AGS Cinemas: OMR", "AGS Cinemas: T. Nagar"]
+    out = thr._not_listed(catalogue, [], [], "Chennai")
+    assert len(out) == 2
+
+
+def _all_text(at) -> str:
+    # Captions render as their own element type in current Streamlit; older
+    # versions fold them into markdown, so read both when present.
+    parts = [m.value for m in at.markdown]
+    parts += [c.value for c in getattr(at, "caption", [])]
+    return " ".join(p for p in parts if isinstance(p, str))
+
+
+def test_second_dropdown_shows_catalogue_metadata(monkeypatch, tmp_path):
+    # The second section reports the real catalogue size / sources / verified
+    # date and never claims the catalogue is complete.
+    at = _dialog_with_catalogue(
+        monkeypatch, tmp_path, discovered=[], catalogue_names=[]
+    )
+    text = _all_text(at)
+    assert "Catalogue" in text  # caption starts with "Catalogue: N known theatre(s)"
+    assert "non-exhaustive" in text
+
+
+def test_refresh_catalogue_button_removed(monkeypatch, tmp_path):
+    # The catalogue is now maintained automatically on each dialog open.
+    # The manual refresh button must be absent.
+    at = _dialog_with_catalogue(
+        monkeypatch, tmp_path, discovered=[], catalogue_names=[]
+    )
+    assert not at.exception
+    assert not any(b.key == "refresh_catalogue" for b in at.button)
+
+
+def test_auto_populate_adds_theatres_from_other_movies(monkeypatch, tmp_path):
+    """Theatres from other loaded movies appear in the second dropdown
+    automatically — no manual refresh required.
+
+    Scenario: Train is selected.  Train's discovery returns Rohini Silver Screens
+    (first dropdown).  A second loaded movie's discovery returns Kamala Cinemas.
+    Kamala should appear in the second dropdown after the dialog opens.
+    """
+    import app_ui.catalog_refresh as cr
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+
+    # Train discovery → Rohini only (Kamala not listed for Train).
+    monkeypatch.setattr(
+        search,
+        "discover_venues",
+        lambda *a, **k: (["Rohini Silver Screens: Koyambedu"], []),
+    )
+    # Other movie (Makkal Kaavalan) discovery → Kamala Cinemas.
+    monkeypatch.setattr(
+        cr,
+        "discover_by_provider",
+        lambda *a, **k: {"district": ["Kamala Cinemas"]},
+    )
+    thr._provider_discover_cached.clear()
+
+    at = _fresh(
+        movie_cards=[
+            _card("Train", district_content_id="176735"),
+            _card("Makkal Kaavalan", district_content_id="99999"),
+        ],
+        selected_movie_key="train",
+        selected_theatres=[],
+        theatre_options=[],
+        pref_date=_DIALOG_DATE,
+    )
+    at.button(key="open_add").click().run()
+    assert not at.exception
+    # Rohini is in the first dropdown (discovered for Train today).
+    assert "modal_chk_Rohini Silver Screens: Koyambedu" in at.session_state
+    # Kamala Cinemas (from Makkal Kaavalan's auto-populate) is in the second dropdown.
+    assert "modal_nl_chk_Kamala Cinemas" in at.session_state
+    # Rohini must NOT also appear in the second dropdown (no cross-dropdown duplicate).
+    assert "modal_nl_chk_Rohini Silver Screens: Koyambedu" not in at.session_state
+
+
+def test_bms_only_movie_title_passed_to_district_discovery(monkeypatch, tmp_path):
+    """Regression test: when a movie has a BMS event code but no District content
+    ID, the actual movie title must be passed to both cached discovery functions
+    so District can resolve the movie by keyword search.
+
+    Before the fix, title="" was hardcoded in both _discover_cached and
+    _provider_discover_cached.  District's keyword search returns nothing for an
+    empty title, so District venues were silently absent from every discovery
+    result for BMS-only movies (all movies from the BMS explore page).
+
+    Scenario: Scene (BMS-only) is the selected movie.  District returns
+    Kamala Cinemas for Scene.  A second loaded movie (Makkal Kaavalan) is not
+    listed for Scene.  Kamala must appear in the first dropdown (discovered for
+    Scene) and NOT in the second dropdown.  Makkal's theatre appears only in the
+    second dropdown after auto-populate.
+    """
+    import app_ui.catalog_refresh as cr
+    from app_ui import theatre_catalog
+
+    monkeypatch.setenv("SEATFINDER_CONFIG_DIR", str(tmp_path))
+    theatre_catalog.reset_cache()
+
+    # Track the title passed to discover_venues and discover_by_provider.
+    captured_titles: list[str] = []
+
+    def capturing_discover_venues(service, city, selected, date):
+        captured_titles.append(selected.title)
+        # Simulate District returning Kamala for Scene (title non-empty),
+        # and nothing for empty-title calls.
+        if selected.title == "Scene":
+            return ["Kamala Cinemas", "Rohini Silver Screens"], []
+        return [], []
+
+    monkeypatch.setattr(search, "discover_venues", capturing_discover_venues)
+
+    def capturing_discover_by_provider(service, city, movie, date=None):
+        captured_titles.append(movie.title)
+        if movie.title == "Makkal Kaavalan":
+            return {"district": ["Vetri Theatres"]}
+        return {}
+
+    monkeypatch.setattr(cr, "discover_by_provider", capturing_discover_by_provider)
+    thr._discover_cached.clear()
+    thr._provider_discover_cached.clear()
+
+    at = _fresh(
+        movie_cards=[
+            # Scene: BMS only (no district_content_id).
+            _card("Scene", bms_event_code="ET00519986", bms_slug="scene"),
+            # Second movie for auto-populate.
+            _card("Makkal Kaavalan", district_content_id="99999"),
+        ],
+        selected_movie_key="scene",
+        selected_theatres=[],
+        theatre_options=[],
+        pref_date=_DIALOG_DATE,
+    )
+    at.button(key="open_add").click().run()
+    assert not at.exception
+
+    # 1. The real title "Scene" was passed — not an empty string.
+    assert "Scene" in captured_titles, (
+        "District never received the actual title 'Scene'; "
+        "got titles: " + str(captured_titles)
+    )
+    assert "" not in captured_titles, (
+        "Empty title was still passed to discovery: " + str(captured_titles)
+    )
+
+    # 2. District's Kamala Cinemas is in the first dropdown (discovered for Scene).
+    assert "modal_chk_Kamala Cinemas" in at.session_state
+
+    # 3. Kamala must not also appear in the second dropdown.
+    assert "modal_nl_chk_Kamala Cinemas" not in at.session_state
+
+    # 4. Vetri Theatres (from auto-populate of Makkal Kaavalan) is in second dropdown.
+    assert "modal_nl_chk_Vetri Theatres" in at.session_state
+
+
+def test_second_dropdown_caption_counts_learned_discovery(monkeypatch, tmp_path):
+    # The catalogue summary must reflect only discovery-derived theatres, not
+    # the seed count, so the number is honest about what has actually been found.
+    at = _dialog_with_catalogue(
+        monkeypatch,
+        tmp_path,
+        discovered=["Brand New Discovered Hall"],
+        catalogue_names=["Another Learned Hall"],
+    )
+    from app_ui import theatre_catalog
+
+    meta = theatre_catalog.catalogue_metadata("Chennai")
+    # total_count = known_theatres = only learned (not seed)
+    total = meta["total_count"]
+    assert total >= 1  # at least the learned theatres are counted
+    assert total == meta["learned_count"]  # equals the number discovered/recorded
+    assert f"Catalogue: {total} known theatre(s)" in _all_text(at)

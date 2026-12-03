@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "city": "Chennai",
+  "region": "Chennai and surrounding areas (Tamil Nadu)",
+  "last_verified": "2025-06",
+  "provider_coverage": "unverified",
+  "sources": [
+    {
+      "provider": "bookmyshow",
+      "url": "https://in.bookmyshow.com/chennai/cinemas",
+      "retrieval": "not-authorised",
+      "note": "Reference directory only. robots.txt does not block this page, but BookMyShow's Terms of Use prohibit automated extraction / redistribution of its venue directory and there is no documented public cinema-directory API. Not scraped; not used as a data source."
+    },
+    {
+      "provider": "bookmyshow",
+      "url": "https://in.bookmyshow.com/chennai/venue-list",
+      "retrieval": "not-authorised",
+      "note": "Reference directory only; same policy as above."
+    },
+    {
+      "provider": "district",
+      "url": "https://www.district.in/movies/cinemas-in-chennai",
+      "retrieval": "not-authorised",
+      "note": "Reference directory only. robots.txt allows crawling but publishes no cinema-directory sitemap or documented API, and District's Terms prohibit automated extraction / redistribution. Not scraped; not used as a data source."
+    },
+    {
+      "provider": "openstreetmap",
+      "url": "https://www.openstreetmap.org/copyright",
+      "retrieval": "odbl-open-data",
+      "note": "amenity=cinema open data (ODbL). The only automated-refresh source permitted for this catalogue (see tools/update_theatre_catalog.py)."
+    }
+  ],
+  "licence": "Venue names are factual and not copyrightable. Where this overlaps OpenStreetMap it is (c) OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). NOT derived from, and not a redistribution of, any proprietary provider (BookMyShow/District) directory.",
+  "coverage_note": "Non-exhaustive, manually reviewed UNION of publicly-known Chennai cinema identities. Per-provider coverage (which platform lists a venue) and provider venue IDs are NOT verified here: authorised retrieval of the BookMyShow / District directories is unavailable, so those fields are left empty rather than fabricated. They can be filled by a manually-reviewed local import (see app_ui.theatre_catalog) or learned over time from permitted movie-scoped discovery. Names are factual; branch/locality labels are best-effort and were not individually re-verified against live provider listings.",
+  "theatres": [
+    { "id": "ags-cinemas-t-nagar", "name": "AGS Cinemas: T. Nagar", "city": "Chennai", "locality": "T. Nagar", "chain": "AGS", "aliases": ["AGS Cinemas T Nagar"] },
+    { "id": "ags-cinemas-villivakkam", "name": "AGS Cinemas: Villivakkam", "city": "Chennai", "locality": "Villivakkam", "chain": "AGS", "aliases": ["AGS Cinemas Villivakkam"] },
+    { "id": "ags-cinemas-maduravoyal", "name": "AGS Cinemas: Maduravoyal", "city": "Chennai", "locality": "Maduravoyal", "chain": "AGS", "aliases": ["AGS Cinemas Maduravoyal"] },
+    { "id": "ags-cinemas-omr-navalur", "name": "AGS Cinemas: OMR Navalur", "city": "Chennai", "locality": "Navalur, OMR", "chain": "AGS", "aliases": ["AGS Cinemas OMR: Navlur", "AGS Cinemas OMR Navlur", "AGS Cinemas OMR", "AGS OMR"] },
+    { "id": "pvr-grand-mall-velachery", "name": "PVR: Grand Mall, Velachery", "city": "Chennai", "locality": "Velachery", "chain": "PVR", "aliases": ["PVR Grand Mall Velachery", "PVR Velachery Grand Mall"] },
+    { "id": "pvr-vr-mall-anna-nagar", "name": "PVR: VR Mall, Anna Nagar", "city": "Chennai", "locality": "Anna Nagar", "chain": "PVR", "aliases": ["PVR VR Mall Anna Nagar", "PVR VR Chennai Anna Nagar"] },
+    { "id": "pvr-ampa-skywalk-aminjikarai", "name": "PVR: Ampa Skywalk, Aminjikarai", "city": "Chennai", "locality": "Aminjikarai", "chain": "PVR", "aliases": ["PVR Ampa Skywalk", "PVR Ampa Mall Aminjikarai", "PVR: Ampa Mall, Nelson Manickam Road", "PVR Ampa Mall Nelson Manickam Road"] },
+    { "id": "pvr-palazzo-forum-vijaya-vadapalani", "name": "PVR Palazzo: Forum Vijaya Mall, Vadapalani", "city": "Chennai", "locality": "Vadapalani", "chain": "PVR", "aliases": ["PVR Palazzo Vadapalani", "Palazzo Forum Vijaya Mall", "SPI Palazzo Vadapalani", "PVR: Palazzo, The Nexus Vijaya Mall", "PVR Palazzo Nexus Vijaya Mall"] },
+    { "id": "pvr-luxe-phoenix-marketcity-velachery", "name": "PVR Luxe: Phoenix Marketcity, Velachery", "city": "Chennai", "locality": "Velachery", "chain": "PVR", "aliases": ["PVR Luxe Phoenix Marketcity", "PVR Phoenix Marketcity Velachery", "INOX: LUXE Phoenix Market City, Velachery", "INOX LUXE Phoenix Market City Velachery"] },
+    { "id": "inox-citi-centre-mylapore", "name": "INOX: Citi Centre, Mylapore", "city": "Chennai", "locality": "Mylapore", "chain": "INOX", "aliases": ["INOX Chennai Citi Centre", "INOX Citi Centre Mylapore", "INOX: Chennai Citi Centre, Dr. RK Salai", "INOX Chennai Citi Centre Dr RK Salai"] },
+    { "id": "inox-marina-mall-omr", "name": "INOX: Marina Mall, OMR", "city": "Chennai", "locality": "Egattur, OMR", "chain": "INOX", "aliases": ["INOX Marina Mall", "INOX Marina Mall Egattur", "INOX: The Marina Mall, OMR", "INOX The Marina Mall OMR"] },
+    { "id": "sathyam-cinemas", "name": "Sathyam Cinemas", "city": "Chennai", "locality": "Royapettah", "aliases": ["Sathyam", "Sathyam Cinemas Royapettah", "SPI Sathyam Cinemas", "PVR Sathyam"] },
+    { "id": "escape-cinemas-express-avenue", "name": "Escape Cinemas: Express Avenue", "city": "Chennai", "locality": "Royapettah", "aliases": ["Escape Cinemas", "Escape Cinemas Express Avenue", "SPI Escape Cinemas"] },
+    { "id": "rohini-silver-screens", "name": "Rohini Silver Screens", "city": "Chennai", "locality": "Koyambedu", "aliases": ["Rohini", "Rohini Silver Screens Koyambedu", "Rohini Cinemas"] },
+    { "id": "udhayam-theatre", "name": "Udhayam Theatre", "city": "Chennai", "locality": "Ashok Nagar", "aliases": ["Udhayam", "Udhayam Theatre Ashok Nagar", "Udhayam Cinemas"] },
+    { "id": "kamala-cinemas", "name": "Kamala Cinemas", "city": "Chennai", "locality": "Vadapalani", "aliases": ["Kamala", "Kamala Cinemas Vadapalani", "Kamala Theatre"] },
+    { "id": "devi-cineplex", "name": "Devi Cineplex", "city": "Chennai", "locality": "Mount Road", "aliases": ["Devi", "Devi Cineplex Mount Road", "Devi Cineplex Anna Salai", "Devi Cinemas"] },
+    { "id": "abirami-theatre", "name": "Abirami Theatre", "city": "Chennai", "locality": "Purasawalkam", "aliases": ["Abirami", "Abirami Theatre Purasawalkam", "Abirami Mega Mall"] },
+    { "id": "ega-theatre", "name": "Ega Theatre", "city": "Chennai", "locality": "Kilpauk", "aliases": ["Ega", "Ega Theatre Kilpauk", "Ega Cinemas"] },
+    { "id": "kasi-theatre", "name": "Kasi Theatre", "city": "Chennai", "locality": "West Mambalam", "aliases": ["Kasi", "Kasi Theatre West Mambalam"] },
+    { "id": "vetri-theatres", "name": "Vetri Theatres", "city": "Chennai", "locality": "Chromepet", "aliases": ["Vetri", "Vetri Theatres Chromepet", "Vetri Theatre"] },
+    { "id": "gk-cinemas-porur", "name": "GK Cinemas", "city": "Chennai", "locality": "Porur", "aliases": ["GK Cinemas Porur"] },
+    { "id": "mayajaal-multiplex", "name": "Mayajaal Multiplex", "city": "Chennai", "locality": "ECR, Kanathur", "aliases": ["Mayajaal", "Mayajaal Multiplex ECR"] },
+    { "id": "albert-theatre", "name": "Albert Theatre", "city": "Chennai", "locality": "Egmore", "aliases": ["Albert", "Albert Theatre Egmore"] },
+    { "id": "rakki-cinemas", "name": "Rakki Cinemas", "city": "Chennai", "locality": "Ambattur", "aliases": ["Rakki", "Rakki Cinemas Ambattur"] },
+    { "id": "jazz-cinemas-luz", "name": "Jazz Cinemas", "city": "Chennai", "locality": "Luz, Mylapore", "aliases": ["Jazz", "Jazz Cinemas Luz"] }
+  ]
+}
