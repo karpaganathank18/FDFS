@@ -1,12 +1,16 @@
-"""SeatFinder - Figma-based frontend (Phase 1.6) over the existing backend.
+"""SeatFinder - Figma-based frontend over the existing backend.
 
-Layout mirrors the Figma frame (file MbBX3p5UfmppCcQkU8JHdC, node 1:2):
-top nav, hero + movie search, movie carousel, a unified two-column preferences
-panel, advanced preferences, the white primary action, and the search-results
-section (summary bar, best-match card, alternatives, theatre activity).
+Phase 1.6 built the Explore page (top nav, movie search, carousel, preferences
+panel, white primary action, search results). Phase 2 adds three things without
+redesigning Explore:
 
-All interactive controls are wired to the existing backend (SeatService,
-discovery, search, filters, find_blocks). No backend files were changed.
+* a **Create alert** action that snapshots the current preferences,
+* a **My Alerts** page to manage saved alerts, and
+* an **Activity** page showing the monitor's real history.
+
+The nav switches between pages. Alert data lives in SQLite (``seatfinder.storage``)
+and is checked by a separate background worker (``seatfinder.worker``); this UI
+never starts monitoring itself.
 
 Run (Windows PowerShell):
     .\\.venv\\Scripts\\streamlit run streamlit_app.py
@@ -17,6 +21,7 @@ from __future__ import annotations
 import streamlit as st
 
 from app_ui import (
+    activity,
     city_modal,
     datesync,
     movies,
@@ -24,14 +29,20 @@ from app_ui import (
     results,
     state,
     styles,
+    theatre_catalog,
+)
+from app_ui import (
+    alerts as alerts_ui,
 )
 from app_ui.preferences_ui import DEFAULT_DATE, FIGMA_TIMINGS
 from seatfinder import search
 from seatfinder.catalog import Catalog
 from seatfinder.config import Config
 from seatfinder.errors import SeatfinderError
+from seatfinder.notifications import NotificationProvider, provider_from_env
 from seatfinder.preferences import Preferences, TheatrePreference
 from seatfinder.service import SeatService
+from seatfinder.storage import AlertStore, default_db_path
 
 
 @st.cache_resource(show_spinner=False)
@@ -42,6 +53,27 @@ def get_service() -> SeatService:
 @st.cache_resource(show_spinner=False)
 def get_catalog() -> Catalog:
     return Catalog()
+
+
+@st.cache_resource(show_spinner=False)
+def _cached_store() -> AlertStore:
+    return AlertStore(default_db_path())
+
+
+@st.cache_resource(show_spinner=False)
+def _cached_notifier() -> NotificationProvider:
+    return provider_from_env()
+
+
+def get_store() -> AlertStore:
+    """The one alerts database for this process (tests may inject their own)."""
+    override = st.session_state.get("_store")
+    return override if override is not None else _cached_store()
+
+
+def get_notifier() -> NotificationProvider:
+    override = st.session_state.get("_notifier")
+    return override if override is not None else _cached_notifier()
 
 
 def _signature(prefs: preferences_ui.ShowPreferences) -> str:
@@ -77,12 +109,17 @@ def _can_search(prefs: preferences_ui.ShowPreferences) -> bool:
 
 def _run(service: SeatService, prefs: preferences_ui.ShowPreferences) -> None:
     card = state.selected_movie_card()
+    city = st.session_state.get("city")
     preferences = Preferences(
-        city=st.session_state.get("city"),
+        city=city,
         movie=card.to_selected_movie(),
         date=prefs.date.isoformat(),
+        # Attach the catalogue's verified aliases so a venue chosen under its
+        # canonical name is still matched when a provider lists it under a
+        # verified alternate spelling (name-token matcher is unchanged).
         theatres=[
-            TheatrePreference(name=n) for n in st.session_state.selected_theatres
+            TheatrePreference(name=n, aliases=theatre_catalog.aliases_for(city, n))
+            for n in st.session_state.selected_theatres
         ],
         languages=prefs.languages,
         include_unknown_languages=prefs.include_unknown,
@@ -146,14 +183,7 @@ def _hero() -> None:
         )
 
 
-def main() -> None:
-    st.set_page_config(page_title="SeatFinder", page_icon="🎬", layout="wide")
-    service = get_service()
-    catalog = get_catalog()
-    state.init_state(catalog)
-    styles.inject()
-
-    city_modal.render_header(catalog)
+def _explore(service: SeatService, catalog: Catalog, store: AlertStore) -> None:
     _hero()
 
     movies.render(service, catalog)
@@ -179,6 +209,8 @@ def main() -> None:
 
     st.write("")
     show_prefs = preferences_ui.render(service, movie, date_value.isoformat())
+    # Stash the live preferences so "Create alert" can snapshot them.
+    st.session_state["_show_prefs"] = show_prefs
 
     st.write("")
     disabled = not _can_search(show_prefs)
@@ -195,6 +227,21 @@ def main() -> None:
         st.caption(
             "Pick a movie with a provider ID, at least one theatre, a language "
             "(or allow unknown) and a time window to enable the search."
+        )
+
+    # Create alert is available even when nothing is listed yet, so upcoming
+    # movies and theatres without open bookings can still be monitored.
+    st.write("")
+    create_cols = st.columns([1, 2], vertical_alignment="center")
+    with create_cols[0]:
+        if st.button(
+            "＋  Create alert", key="explore_create_alert", use_container_width=True
+        ):
+            alerts_ui.create_alert_dialog(store)
+    with create_cols[1]:
+        st.caption(
+            "Save these preferences and get a mobile notification when matching "
+            "adjacent seats are confirmed — even before bookings open."
         )
 
     result = st.session_state.get("result")
@@ -215,6 +262,26 @@ def main() -> None:
             stale=stale,
             summary=st.session_state.get("result_summary", {}),
         )
+
+
+def main() -> None:
+    st.set_page_config(page_title="FDFS", page_icon="🎬", layout="wide")
+    service = get_service()
+    catalog = get_catalog()
+    state.init_state(catalog)
+    styles.inject()
+    store = get_store()
+    notifier = get_notifier()
+
+    page = st.session_state.get("page", "explore")
+    city_modal.render_header(catalog, page)
+
+    if page == "alerts":
+        alerts_ui.render(service, catalog, store, notifier)
+    elif page == "activity":
+        activity.render(store)
+    else:
+        _explore(service, catalog, store)
 
 
 if __name__ == "__main__":

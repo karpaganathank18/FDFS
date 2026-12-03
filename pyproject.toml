@@ -16,10 +16,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0"]
-app = ["streamlit>=1.37.0"]
+app = ["streamlit>=1.37.0", "keyring>=24.0.0"]
 
 [project.scripts]
 seatfinder = "seatfinder.cli:main"
+seatfinder-worker = "seatfinder.worker:main"
 
 [project.urls]
 Homepage = "https://github.com/AyushRajSinghParihar/seatfinder"

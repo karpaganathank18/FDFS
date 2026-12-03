@@ -13,27 +13,48 @@ from .icons import icon
 _GRID_COLUMNS = 5
 
 
-def render_header(catalog: Catalog) -> None:
-    """Top navigation bar: brand + nav links (left), city + actions (right).
+def _go(page: str) -> None:
+    """Switch the active page and rerun."""
+    st.session_state.page = page
+    st.rerun()
 
-    Brand and nav links are static HTML (Explore is active; My Alerts and
-    Activity are Phase-2 features shown as 'soon'). The city control is a real
-    button that opens the existing selection dialog. Notifications/settings are
-    shown as clearly-unavailable icon buttons (no fake data).
+
+def _nav_button(label: str, key: str, target: str, current: str) -> None:
+    active = current == target
+    if st.button(
+        label,
+        key=key,
+        type="primary" if active else "secondary",
+        use_container_width=True,
+    ):
+        _go(target)
+
+
+def render_header(catalog: Catalog, page: str = "explore") -> None:
+    """Top navigation bar: brand + working nav links (left), city + actions.
+
+    Explore, My Alerts and Activity are real buttons that switch pages; the
+    active one is highlighted. The bell and settings icons open the alerts page
+    (where notification settings and the worker status live). The city control
+    opens the existing selection dialog.
     """
     left, right = st.columns([7, 3.4], vertical_alignment="center")
     with left:
-        st.markdown(
-            "<div class='sf-nav' style='border:none;height:auto;margin:0;padding:0'>"
-            f"<div class='sf-brand'><span class='mark'>{icon('seat', 18)}</span>"
-            "SeatFinder</div>"
-            "<div class='sf-navlinks'>"
-            "<span class='sf-navlink active'>Explore</span>"
-            "<span class='sf-navlink soon' title='Coming in Phase 2'>My Alerts</span>"
-            "<span class='sf-navlink soon' title='Coming in Phase 2'>Activity</span>"
-            "</div></div>",
-            unsafe_allow_html=True,
+        brand, c_exp, c_alerts, c_act = st.columns(
+            [2.4, 1, 1.25, 1.1], vertical_alignment="center"
         )
+        with brand:
+            st.markdown(
+                f"<div class='sf-brand'><span class='mark'>{icon('seat', 18)}</span>"
+                "FDFS</div>",
+                unsafe_allow_html=True,
+            )
+        with c_exp:
+            _nav_button("Explore", "nav_explore", "explore", page)
+        with c_alerts:
+            _nav_button("My Alerts", "nav_alerts", "alerts", page)
+        with c_act:
+            _nav_button("Activity", "nav_activity", "activity", page)
     with right:
         c_city, c_bell, c_set = st.columns([3, 1, 1], vertical_alignment="center")
         with c_city:
@@ -41,17 +62,11 @@ def render_header(catalog: Catalog) -> None:
             if st.button(f"{city}  ⌄", key="nav_city", use_container_width=True):
                 _city_dialog(catalog)
         with c_bell:
-            st.markdown(
-                f"<div class='sf-iconbtn soon' title='Notifications — coming in "
-                f"Phase 2'>{icon('bell', 16)}</div>",
-                unsafe_allow_html=True,
-            )
+            if st.button(" ", key="nav_bell", help="Alerts & notifications"):
+                _go("alerts")
         with c_set:
-            st.markdown(
-                f"<div class='sf-iconbtn soon' title='Settings — coming in "
-                f"Phase 2'>{icon('settings', 16)}</div>",
-                unsafe_allow_html=True,
-            )
+            if st.button(" ", key="nav_settings", help="Notification settings"):
+                _go("alerts")
     st.markdown(
         "<div style='border-bottom:1px solid var(--border);margin:8px -24px 0'></div>",
         unsafe_allow_html=True,

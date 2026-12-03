@@ -101,6 +101,8 @@ def init_state(catalog: Catalog) -> None:
         ss.selected_theatres = list(DEFAULT_CHENNAI_THEATRES)
     ss.setdefault("result", None)
     ss.setdefault("result_signature", None)
+    # Which page is showing: "explore" (default), "alerts" or "activity".
+    ss.setdefault("page", "explore")
 
 
 def set_city(name: str, catalog: Catalog) -> None:
