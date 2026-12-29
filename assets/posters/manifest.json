@@ -1,5 +1,5 @@
 {
-  "_comment": "Maps a movie title to a verified local poster. Keys are matched case/punctuation-insensitively against the discovered movie title. Each entry records its source and a licence note. Images below were supplied by the user; source is 'user-provided' and usage permission is 'unverified'.",
+  "_comment": "No copyrighted or manually downloaded movie poster images are bundled in this repository. Keys are matched case/punctuation-insensitively against the discovered movie title. Runtime posters are resolved from BookMyShow/District provider URLs (subject to their terms), optional TMDB (when TMDB_API_KEY is set), or the built-in SVG placeholder. Only add local entries here for images you have explicit permission to use.",
   "_schema": {
     "<Movie Title>": {
       "file": "<filename under assets/posters/>",
@@ -8,60 +8,5 @@
       "year": "<release year, optional>"
     }
   },
-  "posters": {
-    "AOT - Aakasamlo Oka Tara": {
-      "file": "AOT.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Aakasamlo Oka Tara": {
-      "file": "AOT.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Godzilla Minus Zero": {
-      "file": "G -1.jpg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Hail Mary": {
-      "file": "hail mary.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Project Hail Mary": {
-      "file": "hail mary.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Jailer 2": {
-      "file": "jailer 2.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Ramayana": {
-      "file": "ramayana.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "Scene": {
-      "file": "scene.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    },
-    "You Can See Everything": {
-      "file": "you can see everything.jpeg",
-      "source_url": "user-provided",
-      "license": "unverified (user-supplied image)",
-      "year": "2026"
-    }
-  }
+  "posters": {}
 }

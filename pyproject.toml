@@ -23,8 +23,9 @@ seatfinder = "seatfinder.cli:main"
 seatfinder-worker = "seatfinder.worker:main"
 
 [project.urls]
-Homepage = "https://github.com/AyushRajSinghParihar/seatfinder"
-Repository = "https://github.com/AyushRajSinghParihar/seatfinder"
+Homepage = "https://github.com/karpaganathank18/FDFS"
+Repository = "https://github.com/karpaganathank18/FDFS"
+Issues = "https://github.com/karpaganathank18/FDFS/issues"
 
 [build-system]
 requires = ["hatchling"]

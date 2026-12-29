@@ -123,8 +123,10 @@ def test_pause_then_resume_alert(store):
     assert store.get_alert(alert.id).status == alerts_mod.STATUS_ACTIVE
 
 
-def test_check_now_requests_a_check_through_storage(store):
+def test_check_now_requests_a_check_through_storage(store, monkeypatch):
     now = datetime(2026, 12, 1, 10, 0, tzinfo=IST)
+    # Keep storage clock deterministic so the alert is not expired by wall time.
+    monkeypatch.setattr(storage, "now_ist", lambda: now)
     alert = _make_alert(store, now=now)
     # Push the next check into the future so "Check now" has a visible effect.
     store.record_check_result(

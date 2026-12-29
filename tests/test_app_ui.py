@@ -275,6 +275,7 @@ def test_manual_date_override_survives_ordinary_rerun():
 
 
 def test_switching_movie_recomputes_date_and_invalidates_result(monkeypatch):
+    monkeypatch.setattr(datesync.dates_mod, "today_ist", lambda: "2026-12-01")
     monkeypatch.setattr(datesync, "_fetch_show_dates", lambda *a, **k: ["2026-12-04"])
     cards = [
         _card("Avengers: Doomsday", district_content_id="176735"),
