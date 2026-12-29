@@ -37,16 +37,16 @@ never books, holds seats, logs in, or stores account data.
 From this repository:
 
 ```bash
-uv tool install --python 3.12 "git+https://github.com/AyushRajSinghParihar/seatfinder.git"
+uv tool install --python 3.12 "git+https://github.com/karpaganathank18/FDFS.git"
 # or
-pipx install --python 3.12 "git+https://github.com/AyushRajSinghParihar/seatfinder.git"
+pipx install --python 3.12 "git+https://github.com/karpaganathank18/FDFS.git"
 ```
 
 From a local clone:
 
 ```bash
-git clone https://github.com/AyushRajSinghParihar/seatfinder.git
-cd seatfinder
+git clone https://github.com/karpaganathank18/FDFS.git
+cd FDFS
 uv tool install --python 3.12 .
 ```
 
@@ -363,14 +363,21 @@ Presentation lives in the `app_ui/` package (one module per section: `styles`,
 (`seatfinder/discovery.py`, `seatfinder/posters.py`) so they stay testable
 without Streamlit.
 
-### Movie posters (optional TMDB)
+### Movie posters (runtime sources & optional TMDB)
 
-Posters resolve in this order: a URL the provider already gave us → TMDB (only
-if a key is configured) → a title-aware SVG placeholder. TMDB is **optional**;
-without a key the app still works and shows placeholders.
+This repository does **not** bundle manually downloaded or copyrighted movie
+poster images. At runtime, posters resolve in this order:
 
-To enable TMDB posters, set an API key as an environment variable before
-launching (never hard-code it):
+1. **Provider poster** — image URL returned by **BookMyShow** or **District**
+   for a movie (subject to each provider's applicable usage terms).
+2. **TMDB** — optional, used *only* if `TMDB_API_KEY` is configured.
+3. **Local manifest** (`assets/posters/manifest.json`) — empty in the public
+   repository; only add local entries for images you have explicit permission to
+   use.
+4. **Placeholder** — built-in title-aware SVG initials placeholder.
+
+To enable optional TMDB posters, set an API key as an environment variable
+before launching (never hard-code or commit it):
 
 ```powershell
 $env:TMDB_API_KEY = "your_tmdb_v3_key"; .\.venv\Scripts\streamlit run streamlit_app.py
@@ -380,6 +387,13 @@ or add it to `.streamlit/secrets.toml` as `TMDB_API_KEY = "..."`. TMDB is used
 for images only; booking status always comes from the ticketing providers, never
 from TMDB. Attribution: *this product uses the TMDB API but is not endorsed or
 certified by TMDB.*
+
+> **Rights notice:** Fetching or displaying a remote poster image at runtime is
+> for local viewing only and does **not** grant permission to download, store,
+> commit, or redistribute copyrighted artwork.
+
+See [`assets/posters/README.md`](assets/posters/README.md) for details on the
+empty manifest and cache handling.
 
 ### Movie discovery and honest booking status
 
@@ -752,4 +766,10 @@ non-interactive contract for coding agents.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
+
+This project preserves the original upstream `seatfinder` MIT License and
+copyright attribution (`Copyright (c) 2026 Ayush Raj Singh Parihar`).
+
+- **Repository:** https://github.com/karpaganathank18/FDFS
+- **Issues:** https://github.com/karpaganathank18/FDFS/issues

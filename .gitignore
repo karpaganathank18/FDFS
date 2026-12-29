@@ -40,11 +40,15 @@ logs/
 # Windows system files
 Thumbs.db
 
-# Locally downloaded movie posters
+# Locally downloaded or cached movie posters
 assets/posters/*.jpg
 assets/posters/*.jpeg
 assets/posters/*.png
 assets/posters/*.webp
+assets/posters/*.gif
+assets/posters/*.avif
+assets/posters/cache/
+.cache/
 
 # Local design references
 assets/reference/
