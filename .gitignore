@@ -12,22 +12,30 @@ htmlcov/
 .DS_Store
 .ruff_cache/
 
-# Private credentials
+# Private credentials & local secrets
 .env
 .env.*
 !.env.example
 .streamlit/secrets.toml
 *.pem
+*.key
+.aws/
+credentials.json
+notifier.json
 
-# Alert database (kept in the per-user data dir; never commit user data) and
-# the worker's single-instance lock. These patterns are belt-and-braces in case
-# a local path override puts them in the project tree.
+# Alert database (kept in the per-user data dir; never commit user data),
+# launcher runtime record, logs, and the worker's single-instance lock. These
+# patterns are belt-and-braces in case a local path override puts them in the
+# project tree.
 *.db
 *.sqlite
 *.sqlite3
 *.db-wal
 *.db-shm
 worker.lock
+launcher.run.json
+*.log
+logs/
 
 # Windows system files
 Thumbs.db

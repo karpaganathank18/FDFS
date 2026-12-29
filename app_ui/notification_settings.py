@@ -217,9 +217,10 @@ def _advanced_settings(selected: str) -> None:
 def _telegram_advanced() -> None:
     st.markdown("**Set up or update Telegram (recommended)**")
     st.caption(
-        "Save credentials once in Windows Credential Manager, then launch with "
-        "one command. Create a bot with @BotFather; get your chat id from "
-        "@userinfobot."
+        "1. Open Telegram, create a bot with @BotFather, and copy the token. "
+        "2. Open a chat with your bot and press Start. "
+        "3. Get your numeric chat id from @userinfobot. "
+        "4. Save them once in your OS credential store, then launch with one command."
     )
     st.code(
         ".\\setup.ps1     # enter the token (masked) and chat id, save securely\n"
@@ -235,8 +236,8 @@ def _telegram_advanced() -> None:
     )
     st.markdown("**Environment variables (one session, still supported)**")
     st.code(
-        '$env:SEATFINDER_TELEGRAM_BOT_TOKEN = "123456:your-bot-token"\n'
-        '$env:SEATFINDER_TELEGRAM_CHAT_ID = "123456789"\n'
+        '$env:SEATFINDER_TELEGRAM_BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"\n'
+        '$env:SEATFINDER_TELEGRAM_CHAT_ID = "YOUR_TELEGRAM_CHAT_ID"\n'
         '$env:SEATFINDER_NOTIFIER = "telegram"',
         language="powershell",
     )
@@ -249,9 +250,9 @@ def _ntfy_advanced() -> None:
         "unguessable topic name (anyone who knows a public topic can read it)."
     )
     st.code(
-        '$env:SEATFINDER_NTFY_TOPIC = "your-private-topic"\n'
+        '$env:SEATFINDER_NTFY_TOPIC = "YOUR_PRIVATE_NTFY_TOPIC"\n'
         '$env:SEATFINDER_NTFY_SERVER = "https://ntfy.sh"   # optional\n'
-        '$env:SEATFINDER_NTFY_TOKEN = "tk_xxx"             # optional, protected '
+        '$env:SEATFINDER_NTFY_TOKEN = "YOUR_NTFY_TOKEN"     # optional, protected '
         "topics\n"
         '$env:SEATFINDER_NOTIFIER = "ntfy"',
         language="powershell",

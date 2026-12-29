@@ -470,8 +470,9 @@ read-only and never books, holds or pays for anything.
   live status, plus Edit, Pause, Resume, Check now, Delete and "Latest results".
 - **Activity** page: the real, stored history (checks, matches, notifications,
   errors) with filters and IST timestamps. Nothing here is fabricated.
-- **Notifications** via [ntfy](https://ntfy.sh), with a "Send test
-  notification" button and honest delivery wording.
+- **Notifications** via **Telegram** (recommended) or [ntfy](https://ntfy.sh),
+  with a "Send test notification" button and honest delivery wording. No AWS
+  account or cloud credentials are required — everything runs locally.
 
 ### Architecture
 
@@ -499,8 +500,9 @@ New backend modules (all under `src/seatfinder/`):
   claiming, the notification outbox and the activity log).
 - `monitor.py` — the scheduler and per-alert check. It reuses the Phase 1
   `search.run_search`; it adds no new seat logic.
-- `notifications.py` — the provider interface, the ntfy integration, a mock
-  provider for tests, booking-URL validation and the notification text.
+- `notifications.py` — the provider interface, Telegram and ntfy integrations,
+  a mock provider for tests, booking-URL validation, secret redaction and the
+  notification text.
 - `worker.py` — the background process: a single-instance lock, the loop, the
   heartbeat and graceful shutdown.
 
@@ -560,6 +562,60 @@ not the per-alert interval), `--db <path>` (override the database location).
 
 If the worker is not running, the My Alerts page shows a clear **"Monitoring
 worker is offline"** warning and never claims monitoring is active.
+
+### Telegram setup for new users
+
+Each user connects their own Telegram bot — no shared or pre-configured bot
+credentials are bundled in this repository, and no AWS account is required.
+
+1. **Open Telegram** on your phone or desktop.
+2. **Contact `@BotFather`** (verified official Telegram bot).
+3. **Create your own bot** by sending `/newbot` and following the prompts to
+   pick a display name and a username ending in `bot`.
+4. **Copy your bot token** that `@BotFather` gives you. Treat it like a
+   password — never commit it to Git or share it.
+5. **Start a conversation with your bot**: open the link `@BotFather` shows
+   (or search for your bot's username) and press **Start** (or send `/start`).
+   Telegram does not allow a bot to message you until you initiate the chat.
+6. **Obtain your numeric chat ID** using either method:
+   - Message `@userinfobot` in Telegram to see your numeric user ID, **or**
+   - After sending a message to your bot, visit
+     `https://api.telegram.org/bot<YOUR_TELEGRAM_BOT_TOKEN>/getUpdates` in your
+     browser (or with `curl` locally) and copy `result[0].message.chat.id`.
+     Do not share that URL or paste it into public logs/issues because it
+     contains your bot token.
+7. **Configure your credentials locally**:
+   - **Recommended (Windows — OS credential store):** run `.\setup.ps1` and
+     paste your token (hidden input) and chat ID. It validates your token
+     against Telegram and stores both in Windows Credential Manager (never in
+     `.env`, SQLite, logs, or Git).
+   - **Alternative (environment variables — Windows / macOS / Linux):** copy
+     `.env.example` as a reference and export your own values in your shell
+     before launching both the worker and the app (never commit `.env`):
+
+     PowerShell:
+
+     ```powershell
+     $env:SEATFINDER_NOTIFIER = "telegram"
+     $env:SEATFINDER_TELEGRAM_BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"
+     $env:SEATFINDER_TELEGRAM_CHAT_ID = "YOUR_TELEGRAM_CHAT_ID"
+     ```
+
+     Bash / zsh:
+
+     ```bash
+     export SEATFINDER_NOTIFIER="telegram"
+     export SEATFINDER_TELEGRAM_BOT_TOKEN="YOUR_TELEGRAM_BOT_TOKEN"
+     export SEATFINDER_TELEGRAM_CHAT_ID="YOUR_TELEGRAM_CHAT_ID"
+     ```
+8. **Enable and verify notifications**: launch with `.\start.ps1` (or start
+   the app and worker with the same environment variables), open **My Alerts →
+   Notification settings**, confirm Telegram shows **Connected** with your
+   masked chat ID, and click **Send test notification**.
+
+If Telegram credentials are missing, FDFS does not crash — the launcher prints
+setup instructions, and monitoring can still run without notifications using
+`.\start.ps1 -NoNotify` (or `SEATFINDER_NOTIFIER=disabled`).
 
 ### One-time setup and one-click startup (recommended, Windows)
 

@@ -27,8 +27,10 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -323,9 +325,13 @@ class NtfyProvider(NotificationProvider):
 
     def _sanitize(self, text: str) -> str:
         """Remove the token from any string before it is shown or stored."""
-        safe = text
+        safe = text or ""
         if self._token:
             safe = safe.replace(self._token, "***")
+            encoded = urllib.parse.quote(self._token, safe="")
+            if encoded:
+                safe = safe.replace(encoded, "***")
+        safe = re.sub(r"(?i)(Bearer\s+)\S+", r"\1***", safe)
         return safe[:300]
 
 
@@ -598,6 +604,10 @@ class TelegramProvider(NotificationProvider):
         safe = text or ""
         if self._token:
             safe = safe.replace(self._token, "***")
+            encoded = urllib.parse.quote(self._token, safe="")
+            if encoded:
+                safe = safe.replace(encoded, "***")
+        safe = re.sub(r"/bot[^/\s]+", "/bot***", safe)
         return safe[:300]
 
 
