@@ -885,6 +885,8 @@ FDFS is based on and extends the original **[seatfinder](https://github.com/Ayus
 
 FDFS is not written from scratch. It is independently maintained and is not endorsed by or affiliated with the original author.
 
+We sincerely thank **Ayush Raj Singh Parihar** for creating and sharing the original Seatfinder project, which provided the foundation for FDFS.
+
 ### Original upstream work
 
 The original Seatfinder project provides foundational functionality including:
