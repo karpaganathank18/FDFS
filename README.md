@@ -764,6 +764,44 @@ uvx ruff check src tests
 Tests are offline and use captured fixtures. `AGENTS.md` contains the
 non-interactive contract for coding agents.
 
+## Acknowledgements
+
+FDFS is based on and extends the original
+[**seatfinder**](https://github.com/AyushRajSinghParihar/seatfinder) project
+created by **Ayush Raj Singh Parihar**. It is not written from scratch and
+remains an independent project — it is not endorsed by or affiliated with the
+original author.
+
+### Original upstream work (`seatfinder`)
+
+- Read-only BookMyShow and District providers, including seat-map parsing and
+  AES decryption.
+- Contiguous seat-block finder, geometric seat scoring, and city fallback.
+- Non-interactive CLI, `--json` contract, `watch` mode, configuration layer,
+  and core test fixtures.
+
+### Additional functionality in FDFS
+
+- **Browser UI & enhancements:** Streamlit interface (`streamlit_app.py` and
+  `app_ui/`), city modal, poster carousel with honest booking status, movie
+  date syncing, and priority theatre lists.
+- **Smart ticket alerts:** Saved preference snapshots, SQLite persistence
+  (`storage.py`), scheduler (`monitor.py`), and background worker (`worker.py`)
+  with My Alerts and Activity pages.
+- **Mobile notifications:** Telegram Bot API and ntfy integrations
+  (`notifications.py`), secret redaction, booking-URL validation, and test
+  notification support.
+- **User configuration & setup:** OS credential-store integration (`keyring`),
+  one-time setup CLI (`setup_cli.py`), Windows launcher scripts (`setup.ps1`,
+  `start.ps1`, `stop.ps1`), `.env.example`, and local open-data theatre
+  catalogue tooling.
+- **Testing:** Expanded offline test coverage for UI flows, alerts, storage,
+  worker, credentials, launcher scripts, Telegram/ntfy notifications, and
+  local poster handling.
+
+The original MIT License and copyright attribution are preserved in
+[LICENSE](LICENSE).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
