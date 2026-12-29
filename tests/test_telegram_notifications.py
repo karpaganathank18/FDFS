@@ -305,6 +305,38 @@ def test_secret_redaction_strips_token_from_any_error():
     assert "***" in result.detail
 
 
+def test_secret_redaction_strips_encoded_and_bot_url_tokens():
+    import urllib.parse
+
+    encoded = urllib.parse.quote(TOKEN, safe="")
+
+    def opener(request, timeout):
+        raise RuntimeError(
+            f"failed https://api.telegram.org/bot{TOKEN}/sendMessage ({encoded})"
+        )
+
+    result = _provider(opener=opener).send(notif.test_message())
+    assert result.ok is False
+    assert TOKEN not in result.detail
+    assert encoded not in result.detail
+    assert "/bot***" in result.detail
+
+
+def test_ntfy_redacts_bearer_header_on_error():
+    secret = "tk_super_secret_token"
+
+    def opener(request, timeout):
+        raise RuntimeError(f"Authorization: Bearer {secret} failed")
+
+    provider = notif.NtfyProvider(
+        server="https://ntfy.sh", topic="topic1", token=secret, opener=opener
+    )
+    result = provider.send(notif.test_message())
+    assert result.ok is False
+    assert secret not in result.detail
+    assert "Bearer ***" in result.detail
+
+
 # --------------------------------------------------------------------------- #
 # Provider selection (SEATFINDER_NOTIFIER) and ntfy compatibility
 # --------------------------------------------------------------------------- #

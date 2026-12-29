@@ -2,23 +2,26 @@
 
 SeatFinder shows posters in this priority order, with **no TMDB key required**:
 
-1. **Provider poster** — the image BookMyShow / District already return with a
-   movie. This is automatic and needs nothing here.
+1. **Provider poster** — the image URL BookMyShow / District return with a
+   movie at runtime (subject to their applicable usage terms). This is
+   automatic and needs nothing here.
 2. **TMDB** — used *only* if `TMDB_API_KEY` happens to be set. Optional.
 3. **Verified local poster** — an entry in `manifest.json` pointing at a file
-   in this folder (this is the TMDB-free fill-in).
+   in this folder (empty in the public repository).
 4. **Placeholder** — the built-in initials SVG, when nothing above is found.
 
-## Why this folder is (mostly) empty
+## Why this folder is empty
 
-Movie posters are copyrighted. A publicly reachable image is **not** the same
-as a licence to redistribute it inside this repository. Where redistribution
-permission is unclear, we deliberately keep the placeholder instead of shipping
-the image and pretending the rights are settled.
+Movie posters are copyrighted. A publicly reachable image — or fetching an
+image at runtime for local display — is **not** a licence to download, commit,
+or redistribute it inside this repository. Where redistribution permission is
+unclear, we deliberately ship no image and fall back to runtime sources or the
+built-in placeholder.
 
 So out of the box the app relies on provider posters (which cover most
-now-showing titles) and placeholders for the rest. If you have the right to use
-a specific poster, add it with the sync tool below.
+now-showing titles), optional TMDB when configured, and placeholders for the
+rest. Local image files and poster caches are git-ignored. If you have explicit
+permission to use a specific poster locally, add it with the sync tool below.
 
 ## Adding a poster
 

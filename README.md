@@ -37,16 +37,16 @@ never books, holds seats, logs in, or stores account data.
 From this repository:
 
 ```bash
-uv tool install --python 3.12 "git+https://github.com/AyushRajSinghParihar/seatfinder.git"
+uv tool install --python 3.12 "git+https://github.com/karpaganathank18/FDFS.git"
 # or
-pipx install --python 3.12 "git+https://github.com/AyushRajSinghParihar/seatfinder.git"
+pipx install --python 3.12 "git+https://github.com/karpaganathank18/FDFS.git"
 ```
 
 From a local clone:
 
 ```bash
-git clone https://github.com/AyushRajSinghParihar/seatfinder.git
-cd seatfinder
+git clone https://github.com/karpaganathank18/FDFS.git
+cd FDFS
 uv tool install --python 3.12 .
 ```
 
@@ -363,14 +363,21 @@ Presentation lives in the `app_ui/` package (one module per section: `styles`,
 (`seatfinder/discovery.py`, `seatfinder/posters.py`) so they stay testable
 without Streamlit.
 
-### Movie posters (optional TMDB)
+### Movie posters (runtime sources & optional TMDB)
 
-Posters resolve in this order: a URL the provider already gave us → TMDB (only
-if a key is configured) → a title-aware SVG placeholder. TMDB is **optional**;
-without a key the app still works and shows placeholders.
+This repository does **not** bundle manually downloaded or copyrighted movie
+poster images. At runtime, posters resolve in this order:
 
-To enable TMDB posters, set an API key as an environment variable before
-launching (never hard-code it):
+1. **Provider poster** — image URL returned by **BookMyShow** or **District**
+   for a movie (subject to each provider's applicable usage terms).
+2. **TMDB** — optional, used *only* if `TMDB_API_KEY` is configured.
+3. **Local manifest** (`assets/posters/manifest.json`) — empty in the public
+   repository; only add local entries for images you have explicit permission to
+   use.
+4. **Placeholder** — built-in title-aware SVG initials placeholder.
+
+To enable optional TMDB posters, set an API key as an environment variable
+before launching (never hard-code or commit it):
 
 ```powershell
 $env:TMDB_API_KEY = "your_tmdb_v3_key"; .\.venv\Scripts\streamlit run streamlit_app.py
@@ -380,6 +387,13 @@ or add it to `.streamlit/secrets.toml` as `TMDB_API_KEY = "..."`. TMDB is used
 for images only; booking status always comes from the ticketing providers, never
 from TMDB. Attribution: *this product uses the TMDB API but is not endorsed or
 certified by TMDB.*
+
+> **Rights notice:** Fetching or displaying a remote poster image at runtime is
+> for local viewing only and does **not** grant permission to download, store,
+> commit, or redistribute copyrighted artwork.
+
+See [`assets/posters/README.md`](assets/posters/README.md) for details on the
+empty manifest and cache handling.
 
 ### Movie discovery and honest booking status
 
@@ -470,8 +484,9 @@ read-only and never books, holds or pays for anything.
   live status, plus Edit, Pause, Resume, Check now, Delete and "Latest results".
 - **Activity** page: the real, stored history (checks, matches, notifications,
   errors) with filters and IST timestamps. Nothing here is fabricated.
-- **Notifications** via [ntfy](https://ntfy.sh), with a "Send test
-  notification" button and honest delivery wording.
+- **Notifications** via **Telegram** (recommended) or [ntfy](https://ntfy.sh),
+  with a "Send test notification" button and honest delivery wording. No AWS
+  account or cloud credentials are required — everything runs locally.
 
 ### Architecture
 
@@ -499,8 +514,9 @@ New backend modules (all under `src/seatfinder/`):
   claiming, the notification outbox and the activity log).
 - `monitor.py` — the scheduler and per-alert check. It reuses the Phase 1
   `search.run_search`; it adds no new seat logic.
-- `notifications.py` — the provider interface, the ntfy integration, a mock
-  provider for tests, booking-URL validation and the notification text.
+- `notifications.py` — the provider interface, Telegram and ntfy integrations,
+  a mock provider for tests, booking-URL validation, secret redaction and the
+  notification text.
 - `worker.py` — the background process: a single-instance lock, the loop, the
   heartbeat and graceful shutdown.
 
@@ -560,6 +576,60 @@ not the per-alert interval), `--db <path>` (override the database location).
 
 If the worker is not running, the My Alerts page shows a clear **"Monitoring
 worker is offline"** warning and never claims monitoring is active.
+
+### Telegram setup for new users
+
+Each user connects their own Telegram bot — no shared or pre-configured bot
+credentials are bundled in this repository, and no AWS account is required.
+
+1. **Open Telegram** on your phone or desktop.
+2. **Contact `@BotFather`** (verified official Telegram bot).
+3. **Create your own bot** by sending `/newbot` and following the prompts to
+   pick a display name and a username ending in `bot`.
+4. **Copy your bot token** that `@BotFather` gives you. Treat it like a
+   password — never commit it to Git or share it.
+5. **Start a conversation with your bot**: open the link `@BotFather` shows
+   (or search for your bot's username) and press **Start** (or send `/start`).
+   Telegram does not allow a bot to message you until you initiate the chat.
+6. **Obtain your numeric chat ID** using either method:
+   - Message `@userinfobot` in Telegram to see your numeric user ID, **or**
+   - After sending a message to your bot, visit
+     `https://api.telegram.org/bot<YOUR_TELEGRAM_BOT_TOKEN>/getUpdates` in your
+     browser (or with `curl` locally) and copy `result[0].message.chat.id`.
+     Do not share that URL or paste it into public logs/issues because it
+     contains your bot token.
+7. **Configure your credentials locally**:
+   - **Recommended (Windows — OS credential store):** run `.\setup.ps1` and
+     paste your token (hidden input) and chat ID. It validates your token
+     against Telegram and stores both in Windows Credential Manager (never in
+     `.env`, SQLite, logs, or Git).
+   - **Alternative (environment variables — Windows / macOS / Linux):** copy
+     `.env.example` as a reference and export your own values in your shell
+     before launching both the worker and the app (never commit `.env`):
+
+     PowerShell:
+
+     ```powershell
+     $env:SEATFINDER_NOTIFIER = "telegram"
+     $env:SEATFINDER_TELEGRAM_BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"
+     $env:SEATFINDER_TELEGRAM_CHAT_ID = "YOUR_TELEGRAM_CHAT_ID"
+     ```
+
+     Bash / zsh:
+
+     ```bash
+     export SEATFINDER_NOTIFIER="telegram"
+     export SEATFINDER_TELEGRAM_BOT_TOKEN="YOUR_TELEGRAM_BOT_TOKEN"
+     export SEATFINDER_TELEGRAM_CHAT_ID="YOUR_TELEGRAM_CHAT_ID"
+     ```
+8. **Enable and verify notifications**: launch with `.\start.ps1` (or start
+   the app and worker with the same environment variables), open **My Alerts →
+   Notification settings**, confirm Telegram shows **Connected** with your
+   masked chat ID, and click **Send test notification**.
+
+If Telegram credentials are missing, FDFS does not crash — the launcher prints
+setup instructions, and monitoring can still run without notifications using
+`.\start.ps1 -NoNotify` (or `SEATFINDER_NOTIFIER=disabled`).
 
 ### One-time setup and one-click startup (recommended, Windows)
 
@@ -696,4 +766,10 @@ non-interactive contract for coding agents.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
+
+This project preserves the original upstream `seatfinder` MIT License and
+copyright attribution (`Copyright (c) 2026 Ayush Raj Singh Parihar`).
+
+- **Repository:** https://github.com/karpaganathank18/FDFS
+- **Issues:** https://github.com/karpaganathank18/FDFS/issues
