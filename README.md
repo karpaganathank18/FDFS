@@ -1,813 +1,935 @@
-# seatfinder
+# FDFS – Smart Movie Seat Finder
 
-**Find live empty seats on BookMyShow and District from the terminal.**
+**Find available movie seats. Monitor availability. Get notified.**
 
-`seatfinder` is a read-only CLI for checking real seat maps, finding contiguous
-empty seats, and watching for availability changes. It defaults to
-**Avengers: Doomsday**, works in both TTY and agent/non-interactive mode, and
-never books, holds seats, logs in, or stores account data.
+FDFS is an open-source movie seat availability and monitoring application that helps you discover available movie seats across **BookMyShow and District**.
 
-[![Python](https://img.shields.io/badge/python-3.11--3.13-blue)](pyproject.toml)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Read-only](https://img.shields.io/badge/status-read--only-success)](#safety)
+It combines a browser-based interface, a powerful command-line tool, smart ticket availability alerts, and optional mobile notifications to make finding available movie seats easier.
+
+Instead of repeatedly checking movie listings and seat maps manually, FDFS allows you to search for available seats, monitor your preferences, and receive notifications when matching seats become available.
+
+FDFS is read-only. It never books or holds seats, accesses your ticketing accounts, or processes payments.
+
+**Built with:** Python · Streamlit · SQLite · Telegram · ntfy
+
+**Repository:** https://github.com/karpaganathank18/FDFS
+
+---
 
 ## Features
 
-- Live seat maps from **BookMyShow** and **District**.
-- **District** uses the public seat layout JSON.
-- **BookMyShow** decrypts the same AES seat-layout blob the web client uses.
-  No Playwright, Selenium, or browser required.
-- Interactive city → movie → date wizard with **Avengers: Doomsday** as the
-  movie default.
-- Non-interactive `--json` mode with a stable schema, stable show IDs, typed
-  warnings, and documented exit codes.
-- Contiguous block finder: `--min-seats 4`, seat-class filtering, accessible
-  seats, and seat-area preference.
-- Default preference is **centre, slightly behind the middle**; choose
-  `center`, `back`, `front`, or `any`.
-- Live progress while seat maps are fetched (stderr; suppressed with `--json`
-  or `--quiet`).
-- `watch` mode streams NDJSON snapshots and matches until seats appear.
-- City fallback: unknown cities are resolved from BookMyShow's live region
-  directory.
-- Retries, TLS-profile rotation, proxy support, and human-paced requests.
+### 1. Live Movie Seat Availability
 
-## Install
+- Retrieve movie listings and showtimes from BookMyShow and District.
+- Fetch live seat maps from supported providers.
+- Identify contiguous available seat blocks.
+- Filter results by seat class and accessibility.
+- Prioritise seats based on your preferred seating area.
+- Display seat availability with clear visual indicators.
+- Support multiple cities and theatres.
 
-From this repository:
+### 2. Browser-Based Application
+
+FDFS includes a browser-based interface built using Streamlit.
+
+Features include:
+
+- Cinema-themed interface.
+- Searchable city selection.
+- Movie poster carousel.
+- Movie discovery and category filters.
+- Preferred theatre management.
+- Date, language and time preferences.
+- Adjacent seat selection.
+- Live seat availability results.
+- Recommended theatres and alternative matches.
+- Search status and error reporting.
+
+The application makes provider requests when you explicitly initiate an action or refresh the catalogue. It does not automatically book or reserve seats.
+
+### 3. Smart Ticket Availability Alerts
+
+FDFS goes beyond one-time seat searches with background availability monitoring.
+
+You can:
+
+- Create alerts for your preferred movies.
+- Save your preferred city and theatres.
+- Configure movie dates and languages.
+- Select preferred time slots.
+- Choose the number of adjacent seats.
+- Pause and resume alerts.
+- Request an immediate check.
+- Edit or delete saved alerts.
+- View previous checks and confirmed matches.
+- Track notification and monitoring activity.
+
+A background worker periodically checks your saved preferences and sends a notification when matching seats are confirmed.
+
+### 4. Telegram and ntfy Notifications
+
+Receive mobile notifications when your saved seat preferences match available seats.
+
+**Telegram**
+- Connect your own Telegram bot.
+- Store credentials securely using the operating system's credential store.
+- Receive availability alerts.
+- Send test notifications.
+- View notification connection status.
+
+**ntfy**
+- Configure your own notification topic.
+- Support protected topics with an optional access token.
+- Receive notifications on supported mobile devices.
+- Test notification delivery.
+
+Notifications are optional. FDFS can continue monitoring without them.
+
+### 5. Command-Line Interface
+
+FDFS includes a command-line application for developers and users who prefer terminal-based workflows.
+
+The installed CLI command remains:
+
+`seatfinder`
+
+Available functionality includes:
+
+- Interactive city and movie selection.
+- Movie and showtime discovery.
+- Live seat-map retrieval.
+- Contiguous seat-block detection.
+- JSON output for automation.
+- Watch mode with newline-delimited JSON events.
+- Configuration and connectivity diagnostics.
+
+### 6. Secure Local Configuration
+
+- Telegram tokens are stored in the operating system's credential store when using the recommended Windows setup.
+- Notification tokens are not stored in the SQLite alert database.
+- Environment variables can be used for configuration.
+- Private configuration files are excluded through `.gitignore`.
+- Notification credentials are masked in application displays and logs.
+
+Each user configures their own notification credentials. No shared Telegram bot credentials or AWS credentials are bundled with FDFS.
+
+---
+
+## Installation
+
+FDFS supports Python 3.11–3.13.
+
+Python 3.12 is used in the repository's continuous integration workflow.
+
+### Option 1: Install the CLI using uv
+
+Install [uv](https://docs.astral.sh/uv/) first.
 
 ```bash
 uv tool install --python 3.12 "git+https://github.com/karpaganathank18/FDFS.git"
-# or
+```
+
+### Option 2: Install using pipx
+
+Install [pipx](https://pipx.pypa.io/) first.
+
+```bash
 pipx install --python 3.12 "git+https://github.com/karpaganathank18/FDFS.git"
 ```
 
-From a local clone:
+### Option 3: Clone the repository
 
 ```bash
 git clone https://github.com/karpaganathank18/FDFS.git
+
 cd FDFS
-uv tool install --python 3.12 .
 ```
 
-Python 3.11–3.13 is supported. BookMyShow sits behind Cloudflare; `seatfinder`
-uses `curl_cffi` with a Safari/Firefox TLS fingerprint instead of a browser.
+Create a virtual environment:
 
-## Quick start
+```bash
+uv venv --python 3.12
+```
 
-Interactive:
+Install the CLI:
+
+```bash
+uv pip install --python .venv/bin/python -e .
+```
+
+On Windows PowerShell:
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -e .
+```
+
+---
+
+## Quick Start – Command Line
+
+Start the interactive application:
 
 ```bash
 seatfinder
 ```
 
-You are asked for a city first, then a movie with **Avengers: Doomsday**
-pre-filled. Press Enter to accept each default.
+The interactive wizard guides you through selecting a city, movie and date.
 
-Agent-friendly:
+### Search for movie listings
+
+```bash
+seatfinder shows --city delhi --movie "movie name" --date earliest
+```
+
+### Find available seats
 
 ```bash
 seatfinder seats \
   --city bengaluru \
-  --movie doomsday \
+  --movie "movie name" \
   --date earliest \
+  --min-seats 2
+```
+
+### Search both providers
+
+```bash
+seatfinder seats \
+  --city delhi \
+  --movie "movie name" \
+  --date 2026-12-17 \
+  --platform both \
   --min-seats 2 \
+  --limit 4 \
   --json
 ```
 
-More examples:
+### Display a terminal seat map
 
 ```bash
-# What is selling, with coarse availability
-seatfinder shows --city delhi --movie doomsday --date earliest
-
-# Live seat maps for both platforms, best contiguous blocks
-seatfinder seats --city delhi --movie doomsday --date 2026-12-17 \
-  --platform both --min-seats 2 --limit 4 --json
-
-# Human-readable seat grid
-seatfinder seats --city delhi --movie doomsday --date 2026-12-17 \
-  --platform district --limit 1 --min-seats 2 --map
-
-# Watch until two adjacent seats appear
-seatfinder watch --city bengaluru --movie doomsday \
-  --min-seats 2 --interval 120s --timeout 30m --ndjson
+seatfinder seats \
+  --city delhi \
+  --movie "movie name" \
+  --date earliest \
+  --platform district \
+  --limit 1 \
+  --min-seats 2 \
+  --map
 ```
 
-### Sample output
-
-```text
-Avengers: Doomsday · Delhi · 2026-12-17 · district
-1. district · 00:35 · Cinepolis Unity City Centre, Dwarka
-   MS INFINITY VISION 3D · SCREEN 03
-   seats: 48 available / 129 total · 62.79% booked
-   best blocks: row E [1, 2, 3] PREMIUM | row B [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] EXECUTIVE
-  J oo
-  J ## ## #####
-  I ## ## ## ##    #.
-  H ######ooooo  ###.
-  G ###########  ####
-  F ###########  ###.
-  E ###########  #...
-  D ###########  ....
-  C ......#.#..
-  B ...........
-  A ...........
-Legend: . available  o accessible  # taken  ? unknown  * best seat
-```
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `seatfinder` | Interactive wizard |
-| `seatfinder cities` | List bundled cities |
-| `seatfinder movies --city <city>` | Search movies across platforms |
-| `seatfinder shows --city <city> --movie <title>` | Showtimes and coarse availability |
-| `seatfinder seats --city <city> --movie <title>` | Live seat maps and best blocks |
-| `seatfinder watch --city <city> --movie <title>` | Poll until matching seats appear |
-| `seatfinder doctor --live` | Check config and live connectivity |
-| `seatfinder schema` | Print the machine-readable output contract |
-
-Common flags:
-
-| Flag | Meaning |
-| --- | --- |
-| `--date earliest\|YYYY-MM-DD` | Earliest bookable date or an explicit date |
-| `--platform both\|bms\|district` | Provider selection |
-| `--min-seats N` | Require N contiguous seats |
-| `--area "PREMIUM"` | Filter by seat class |
-| `--include-accessible` | Count wheelchair/companion seats in blocks |
-| `--prefer center\|back\|front\|any` | Seat-area preference (default `center`, slightly behind the middle) |
-| `--detail summary\|full\|none` | Seat-map payload size |
-| `--map` | Render a compact terminal seat map |
-| `--limit N` / `--all` | Control how many shows get a seat-map request |
-| `--strict` | Fail when one provider fails |
-| `--proxy` | Use an HTTP/SOCKS proxy |
-
-## JSON contract
-
-`--json` emits exactly one envelope on `stdout`; progress and warnings go to
-`stderr`.
-
-```json
-{
-  "schema_version": "1",
-  "command": "seats",
-  "ok": true,
-  "generated_at": "2026-11-25T19:30:00+05:30",
-  "query": {
-    "city": "Delhi",
-    "movie": "Avengers: Doomsday",
-    "min_seats": 2
-  },
-  "data": {
-    "shows": [
-      {
-        "platform": "district",
-        "show_id": "district|1102253|7753|2026-12-17",
-        "starts_at": "2026-12-17T00:35+05:30",
-        "best_blocks": [
-          {
-            "row": "E",
-            "seats": ["1", "2", "3"],
-            "area_name": "PREMIUM",
-            "price": 850.0
-          }
-        ],
-        "block_found": true,
-        "seat_map": {
-          "summary": {
-            "total": 129,
-            "available": 48,
-            "booked": 81,
-            "occupancy_pct": 62.79
-          }
-        }
-      }
-    ]
-  },
-  "warnings": [],
-  "error": null,
-  "meta": {}
-}
-```
-
-- `show_id` is stable across runs.
-- Seat statuses: `available`, `accessible`, `booked`, `held`, `unknown`.
-- `best_blocks[]` lists contiguous free seats; `block_found` says whether
-  `--min-seats` was satisfied.
-- `--detail full` adds `seat_map.rows`; omit it to keep output small.
-- `seatfinder schema` describes the full contract for agents.
-
-### Exit codes
-
-| Code | Meaning |
-| --- | --- |
-| `0` | Success, including “no seats found” |
-| `2` | Usage or configuration error |
-| `4` | Upstream/network/blocked/timeout |
-| `5` | Schema drift or parse failure |
-| `6` | Cookies/auth required |
-| `7` | Partial result with `--strict` |
-
-## Watch mode
+### Watch for available seats
 
 ```bash
 seatfinder watch \
   --city bengaluru \
-  --movie doomsday \
+  --movie "movie name" \
   --min-seats 2 \
   --interval 120s \
   --timeout 30m \
   --ndjson
 ```
 
-Events are newline-delimited JSON: `snapshot`, `match`, `error`, and `done`.
-`watch` exits `0` on a match and `4` on timeout.
+Watch mode streams availability snapshots and matching events until matching seats are found or the timeout is reached.
 
-## Configuration
+### Other commands
 
-`~/.config/seatfinder/config.toml`:
+| Command | Purpose |
+|---|---|
+| `seatfinder` | Interactive wizard |
+| `seatfinder cities` | List bundled cities |
+| `seatfinder movies --city <city>` | Search movies |
+| `seatfinder shows --city <city> --movie <title>` | Showtimes and availability |
+| `seatfinder seats --city <city> --movie <title>` | Live seat maps |
+| `seatfinder watch --city <city> --movie <title>` | Monitor availability |
+| `seatfinder doctor --live` | Configuration and connectivity diagnostics |
+| `seatfinder schema` | Machine-readable output contract |
 
-```toml
-default_city = "Bengaluru"
-default_movie = "Avengers: Doomsday"
-default_platform = "both"
-timeout = 30
-cache_ttl = 300
-# proxy = "socks5h://127.0.0.1:1080"
-# bms_tls_profiles = ["safari180", "safari170", "firefox144"]
-# bms_seat_key = "..."
-# district_cookie = "..."
-```
+### Common command-line options
 
-Environment overrides:
+| Option | Description |
+|---|---|
+| `--date earliest` | Earliest bookable date |
+| `--date YYYY-MM-DD` | Select a specific date |
+| `--platform both` | Search both providers |
+| `--platform bms` | BookMyShow |
+| `--platform district` | District |
+| `--min-seats N` | Minimum contiguous seats |
+| `--area "PREMIUM"` | Filter by seat class |
+| `--include-accessible` | Include accessible seats in blocks |
+| `--prefer center` | Prioritise centre seating |
+| `--prefer back` | Prioritise back seating |
+| `--prefer front` | Prioritise front seating |
+| `--prefer any` | Skip row-position preference |
+| `--detail full` | Request full seat-map details |
+| `--map` | Display a terminal seat map |
+| `--limit N` | Limit the number of shows checked |
+| `--all` | Check all eligible shows |
+| `--strict` | Fail when one provider fails |
+| `--proxy` | Use an HTTP/SOCKS proxy |
+| `--json` | Output structured JSON |
 
-`SEATFINDER_CITY`, `SEATFINDER_MOVIE`, `SEATFINDER_PLATFORM`,
-`SEATFINDER_TIMEOUT`, `SEATFINDER_PROXY`, `SEATFINDER_BMS_SEAT_KEY`,
-`SEATFINDER_DISTRICT_COOKIE`.
+---
 
-## Seat scoring
+## Browser Application – Streamlit UI
 
-Seats are scored with simple geometry, not hardcoded rows:
+FDFS provides a browser interface for users who prefer a graphical experience.
 
-- Row depth is normalised from front (`0`) to back (`1`).
-- `center` targets depth `0.62`, i.e. centre and a little higher than the
-  middle; `back` targets `0.95`; `front` targets `0.12`; `any` skips row bias.
-- Distance from the row's horizontal centre breaks ties.
-- Only contiguous seats count, and aisle gaps are respected.
+### Launch the application
 
-The winning blocks look like “row E, seats 1–3” instead of a single arbitrary
-empty seat.
-
-## How it works
-
-- **District** exposes a movie-session API and a `select-seat` endpoint. The
-  seat response is plain JSON; `GridSeatNum` gaps represent aisles.
-- **BookMyShow** server-renders showtimes into `window.__INITIAL_STATE__`.
-  Seat maps come from its web-client endpoint as an AES-CBC blob, which
-  `seatfinder` decrypts and parses into rows, areas, prices, and statuses.
-- Availability is a snapshot. The tool spaces seat-map requests and never
-  books, holds, or touches checkout.
-- Unknown cities are resolved from BookMyShow's live region directory, so you
-  are not limited to the bundled city list.
-
-## Safety
-
-`seatfinder` is observe-only:
-
-- It never logs into an account.
-- It never books or holds seats.
-- It never touches payment or checkout.
-- It reads public availability only, at a human-like pace.
-- It is not affiliated with BookMyShow or District.
-
-Use it responsibly and respect the sites' terms and rate limits. A home
-connection in India is the most reliable network for BookMyShow.
-
-## Browser app (SeatFinder UI)
-
-`streamlit_app.py` is a premium, cinema-themed browser front end over the same
-backend. It is **read-only**: it never books or holds seats, and it only makes
-network requests when you press a button.
-
-### What it does
-
-- **Header + city picker.** The city sits top-right; clicking it opens a
-  searchable modal with outlined landmark icons for popular cities (default
-  Chennai). Changing city clears the now-stale movie catalogue, theatre
-  defaults and any previous results.
-- **Explore movies.** A horizontally scrollable **poster carousel** with
-  All movies / Now showing / Advance booking / Upcoming tabs and a search box.
-  Press **Refresh movies** to pull the live city catalogue; booking status is
-  labelled honestly ("status unverified" when it cannot be confirmed — see
-  below). One movie is selected at a time (gold border + badge); Avengers:
-  Doomsday is the default.
-- **Preferred theatres.** A compact priority list with ↑ / ↓ / ✕ icon controls
-  (priority 1 is checked first). "Add theatre" opens a popover that can
-  discover real venues for the chosen movie or accept a typed name.
-- **Show preferences** in one four-column row: Date, Languages, Time slots and
-  Adjacent seats, with unknown-language and custom-time options tucked into
-  **Advanced preferences**. The **date follows the selected movie**: picking a
-  different movie (or city) sets the date to the earliest *verified* show date
-  for that movie — today for a now-showing film, the first show/release date for
-  an upcoming one — with a short note explaining the choice. You can always
-  override the date manually, and a manual choice survives ordinary reruns.
-- **Validate & Find Seats** fetches real listings, filters them, then checks
-  seat maps for **every eligible theatre** (full evaluation), not just up to the
-  first match. The **recommendation** is still the highest-priority theatre with
-  a confirmed adjacent-seat block; any other theatres that also matched are
-  shown as **alternatives**, and the search summary gives a real status for
-  every preferred theatre (no "Not checked" for theatres that could be checked).
-  Theatres filtered out by date/language/time make no seat requests. A failed
-  seat-map request is shown as "availability unknown", never as confirmed
-  unavailability. If a contiguous block is larger than requested, the extra
-  seats are shown outlined.
-
-### Windows setup and launch
-
-From the project root (the folder with `pyproject.toml`), using PowerShell:
+Clone the repository and install the application dependencies:
 
 ```powershell
-# 1. Create the virtual environment (skip if .venv already exists)
 uv venv --python 3.12 .venv
 
-# 2. Install the package plus the browser-app dependency (Streamlit)
-uv pip install --python .\.venv\Scripts\python.exe -e ".[app]"
-
-# 3. Launch the app (opens in your browser at http://localhost:8501)
-.\.venv\Scripts\streamlit run streamlit_app.py
-```
-
-To stop the app, press `Ctrl+C` in the terminal.
-
-> BookMyShow and District are most reliable from an Indian residential
-> connection. If a provider is blocked, the app shows a clear note and still
-> returns whatever the other provider found.
-
-### How the UI, filters and backend communicate
-
-```
-Browser widgets  ->  Preferences (preferences.py, validated)
-                 ->  run_search (search.py)
-                       -> SeatService.fetch_shows        # live listings
-                       -> filters.eligible_shows         # city/date/theatre/language/time
-                       -> SeatService.fetch_seats + find_blocks   # adjacent seats, one show at a time
-                 ->  SearchResult  ->  recommended card + search summary
-```
-
-Presentation lives in the `app_ui/` package (one module per section: `styles`,
-`city_modal`, `movies`, `theatres`, `preferences_ui`, `results`, `state`,
-`assets`). Discovery and poster logic live in the backend package
-(`seatfinder/discovery.py`, `seatfinder/posters.py`) so they stay testable
-without Streamlit.
-
-### Movie posters (runtime sources & optional TMDB)
-
-This repository does **not** bundle manually downloaded or copyrighted movie
-poster images. At runtime, posters resolve in this order:
-
-1. **Provider poster** — image URL returned by **BookMyShow** or **District**
-   for a movie (subject to each provider's applicable usage terms).
-2. **TMDB** — optional, used *only* if `TMDB_API_KEY` is configured.
-3. **Local manifest** (`assets/posters/manifest.json`) — empty in the public
-   repository; only add local entries for images you have explicit permission to
-   use.
-4. **Placeholder** — built-in title-aware SVG initials placeholder.
-
-To enable optional TMDB posters, set an API key as an environment variable
-before launching (never hard-code or commit it):
-
-```powershell
-$env:TMDB_API_KEY = "your_tmdb_v3_key"; .\.venv\Scripts\streamlit run streamlit_app.py
-```
-
-or add it to `.streamlit/secrets.toml` as `TMDB_API_KEY = "..."`. TMDB is used
-for images only; booking status always comes from the ticketing providers, never
-from TMDB. Attribution: *this product uses the TMDB API but is not endorsed or
-certified by TMDB.*
-
-> **Rights notice:** Fetching or displaying a remote poster image at runtime is
-> for local viewing only and does **not** grant permission to download, store,
-> commit, or redistribute copyrighted artwork.
-
-See [`assets/posters/README.md`](assets/posters/README.md) for details on the
-empty manifest and cache handling.
-
-### Movie discovery and honest booking status
-
-On first view of a city the catalogue **auto-loads once**; **Refresh movies**
-forces a re-discovery and shows a summary (count, sources, last-refreshed time,
-and whether the catalogue is live, partial or stale). A failed refresh keeps the
-previous catalogue and labels it stale rather than wiping it. The search box
-filters the loaded list instantly (no network per keystroke); a separate
-**Search all providers** button does an explicit, on-demand provider lookup for
-titles that are not in the loaded list.
-
-Movies are sorted into four honest tabs — **Now showing**, **Advance booking**,
-**Upcoming**, and (under *All movies*) **Status unverified** — because these are
-genuinely different states: a movie being *listed*, having *published
-showtimes*, having *open bookings*, and having *confirmed adjacent seats* are
-not the same thing. The only reliable booking signal without a seat-search per
-movie is District's own metadata, so a title we cannot verify stays
-"status unverified" and is never silently treated as "bookings closed".
-
-Provider reality (observed live from this project):
-
-- **BookMyShow** supplies the city-wide list via its explore page (an empty
-  query returns the current movie grid), but that listing exposes **no booking
-  flags and no poster images**. BMS-only titles are therefore "status
-  unverified" and use a placeholder/TMDB poster.
-- **District's** search is **keyword-based**: an empty query returns nothing, so
-  it cannot provide a bulk city list. A keyword search, however, returns the
-  **poster image, release date and booking flags** for a title. That is why the
-  **Search all providers** button enriches a selected title with District's
-  poster, booking status and content ID (so seat search can use both platforms).
-
-When a provider is unreachable the app shows the other provider's results and an
-honest "partial catalogue" note; it never fabricates a catalogue.
-
-### Restarting after a code change (important)
-
-Streamlit re-runs the page script on every interaction but does **not**
-re-import already-loaded library modules such as `seatfinder.service`. If you
-edit backend code while the server is running you must fully restart it,
-otherwise you can hit stale-import errors (this was the cause of the
-`search_movies() got an unexpected keyword argument 'limit'` error). To restart:
-
-```powershell
-# stop the running server with Ctrl+C in its terminal, then:
-.\.venv\Scripts\streamlit run streamlit_app.py
-```
-
-### City landmark assets
-
-The city picker uses original, outlined SVG landmark icons in `assets/cities/`
-(MIT-licensed, authored for this project — no third-party or BookMyShow artwork
-is copied). See `assets/README.md` for the full list and licensing.
-
-### Design system (Phase 1.6)
-
-The interface was re-implemented from a Figma design (file
-`MbBX3p5UfmppCcQkU8JHdC`, node `1:2`) inspected live through the Figma MCP
-tools. It is a minimal monochromatic dark theme (Tailwind "zinc" scale) in
-**Inter**, with white primary actions and restrained emerald status colour —
-the previous gold theme is gone. Design tokens live in `app_ui/styles.py`;
-Lucide-style icons (matching the Figma icon set) are inline SVG in
-`app_ui/icons.py`; the full-frame Figma export is kept for reference in
-`assets/reference/`. Movie posters still come from the live provider/TMDB
-integration, not from the Figma mockup images.
-
-Restart the Streamlit server after any code change (it caches imported
-modules): stop with `Ctrl+C`, then
-`.\.venv\Scripts\streamlit run streamlit_app.py`.
-
-## Alerts and mobile notifications (Phase 2)
-
-Phase 2 turns SeatFinder from a one-off search into a watcher. You save your
-preferences as an **alert**; a small **background worker** re-checks them on a
-schedule and sends a **mobile notification** the moment matching adjacent seats
-are confirmed. Booking and payment stay entirely with you: the worker is still
-read-only and never books, holds or pays for anything.
-
-### What it adds
-
-- **Create alert** on the Explore page. It saves a snapshot of your current
-  choices (movie, city, date, preferred theatres including ones you typed in by
-  hand, languages, time windows, adjacent-seat count). The alert is independent
-  afterwards, so switching movies on Explore never changes a saved alert. You
-  can create an alert even when nothing is listed yet, so you can watch an
-  upcoming film or a theatre whose bookings have not opened.
-- **My Alerts** page: counts (active / with confirmed matches / paused /
-  expired), one card per alert with its full preferences, last/next check and
-  live status, plus Edit, Pause, Resume, Check now, Delete and "Latest results".
-- **Activity** page: the real, stored history (checks, matches, notifications,
-  errors) with filters and IST timestamps. Nothing here is fabricated.
-- **Notifications** via **Telegram** (recommended) or [ntfy](https://ntfy.sh),
-  with a "Send test notification" button and honest delivery wording. No AWS
-  account or cloud credentials are required — everything runs locally.
-
-### Architecture
-
-```
-Streamlit UI (streamlit_app.py)                 Background worker (seatfinder.worker)
-  create / edit / pause / delete alerts            loop: find due alerts, run the
-  show My Alerts, Activity, worker status           existing search, store results,
-        │                                            send notifications, heartbeat
-        │                                                     │
-        └──────────────►  SQLite database  ◄──────────────────┘
-                     (alerts, check_runs, notifications,
-                      worker_state, events)  — WAL mode
-```
-
-The UI and the worker are two separate programs that share one SQLite file.
-The UI never runs checks itself; "Check now" just brings an alert's next check
-forward so the already-running worker picks it up. This is why a worker is
-never started automatically on a Streamlit rerun.
-
-New backend modules (all under `src/seatfinder/`):
-
-- `alerts.py` — the alert model, preference snapshots, validation, expiry and
-  the match fingerprint used for de-duplication.
-- `storage.py` — the SQLite layer (schema, migrations, parameterised queries,
-  claiming, the notification outbox and the activity log).
-- `monitor.py` — the scheduler and per-alert check. It reuses the Phase 1
-  `search.run_search`; it adds no new seat logic.
-- `notifications.py` — the provider interface, Telegram and ntfy integrations,
-  a mock provider for tests, booking-URL validation, secret redaction and the
-  notification text.
-- `worker.py` — the background process: a single-instance lock, the loop, the
-  heartbeat and graceful shutdown.
-
-New UI modules under `app_ui/`: `alerts.py` (My Alerts), `activity.py`
-(Activity), `notification_settings.py` (worker status + notification config +
-test button).
-
-### Database
-
-The database lives in your per-user **data** directory (via `platformdirs`),
-for example `%LOCALAPPDATA%\seatfinder\alerts.db` on Windows. It is **outside**
-the project, so it is never committed to Git. Override the location with
-`SEATFINDER_DB_PATH` if you like (tests always point it at a temp file).
-
-- **Tables.** `alerts` (your saved preferences and schedule), `check_runs` (each
-  check's outcome and a result snapshot), `notifications` (a durable outbox so a
-  push is not lost on a temporary failure), `worker_state` (the heartbeat), and
-  `events` (the Activity log).
-- **Concurrency.** WAL journal mode plus a busy timeout let the UI and the
-  worker read/write the same file safely. Foreign keys are on, so deleting an
-  alert removes its checks, notifications and activity.
-- **Migrations.** The schema version is recorded in `PRAGMA user_version`, so
-  the schema can change later without losing your alerts.
-- **Privacy.** Only your preferences and activity are stored. Notification
-  tokens and provider cookies are **never** written to the database — they live
-  only in environment variables.
-
-### Running the app and the worker (two PowerShell terminals)
-
-Install the app + worker dependencies once (the worker needs no extra packages
-beyond the base install; Streamlit comes from the `app` extra):
-
-```powershell
 uv pip install --python .\.venv\Scripts\python.exe -e ".[app]"
 ```
 
-**Terminal 1 — the browser app:**
+Launch Streamlit:
 
 ```powershell
 .\.venv\Scripts\streamlit run streamlit_app.py
 ```
 
-**Terminal 2 — the background worker:**
+The browser application will be available at:
+
+`http://localhost:8501`
+
+### Explore Movies
+
+The Explore page provides:
+
+- Searchable movie catalogue.
+- Movie poster carousel.
+- Now showing, Advance booking and Upcoming categories.
+- Movie search.
+- City selection.
+- Manual catalogue refresh.
+- Movie selection and booking-status information.
+
+Movie booking status is presented honestly. When a provider does not expose sufficient booking information, FDFS labels the status as unverified rather than assuming bookings are closed.
+
+### Preferred Theatres
+
+Users can:
+
+- Add preferred theatres.
+- Change theatre priority.
+- Remove theatres.
+- Discover real venues for a selected movie.
+- Add a theatre manually.
+
+### Search Preferences
+
+Configure:
+
+- Movie date.
+- Languages.
+- Preferred time slots.
+- Number of adjacent seats.
+- Preferred theatres.
+- Advanced search preferences.
+
+### Validate and Find Seats
+
+FDFS retrieves eligible show listings, applies your preferences, and checks the corresponding seat maps.
+
+Results include:
+
+- Recommended theatre.
+- Matching adjacent seats.
+- Alternative matching theatres.
+- Seat availability summaries.
+- Provider errors and unknown availability states.
+
+A failed provider request is shown as unknown availability, never as confirmed unavailability.
+
+---
+
+## Smart Ticket Alerts
+
+One of the major extensions in FDFS is its background ticket availability monitoring system.
+
+### How alerts work
+
+1. Select your movie and search preferences.
+2. Create an availability alert.
+3. FDFS saves a snapshot of your preferences.
+4. The background worker checks alerts according to their schedule.
+5. Matching seat availability is recorded.
+6. A configured notification provider sends an alert.
+
+Your saved alerts remain independent of subsequent changes to your Explore page preferences.
+
+### My Alerts
+
+The My Alerts page allows you to:
+
+- Create alerts.
+- View active alerts.
+- Edit preferences.
+- Pause and resume monitoring.
+- Request an immediate check.
+- Delete alerts.
+- View the latest results.
+- Track upcoming and previous checks.
+
+### Activity
+
+The Activity page displays stored monitoring history, including:
+
+- Availability checks.
+- Confirmed matches.
+- Notification attempts.
+- Errors.
+- Monitoring timestamps.
+
+### Background Worker
+
+FDFS uses a separate background worker to monitor saved alerts.
+
+The Streamlit interface and worker share a local SQLite database.
+
+Architecture:
+
+```text
+          Streamlit Browser UI
+                   |
+          Create / Edit Alerts
+                   |
+                   v
+             SQLite Database
+                   ^
+                   |
+          Background Worker
+                   |
+             Alert Scheduler
+                   |
+             Seat Search
+                   |
+            Match Detection
+                   |
+             Notifications
+              /         \
+          Telegram      ntfy
+```
+
+The worker does not start automatically on every Streamlit rerun.
+
+Run the browser application and worker in separate terminals.
+
+**Terminal 1 – Browser application**
+
+```powershell
+.\.venv\Scripts\streamlit run streamlit_app.py
+```
+
+**Terminal 2 – Background worker**
 
 ```powershell
 .\.venv\Scripts\python.exe -m seatfinder.worker
 ```
 
-The worker prints a line each time it does something and writes a heartbeat the
-UI reads. Stop it with **Ctrl+C**; it shuts down cleanly and records that it
-stopped. Only one worker can run at a time — a second one exits immediately with
-a message instead of double-checking every alert.
+Useful worker options:
 
-Useful worker flags: `--once` (run a single pass and exit, handy for a test or a
-scheduled task), `--tick <seconds>` (how often the scheduler wakes up; this is
-not the per-alert interval), `--db <path>` (override the database location).
+| Option | Description |
+|---|---|
+| `--once` | Run one monitoring pass |
+| `--tick <seconds>` | Set scheduler wake-up interval |
+| `--db <path>` | Override database location |
 
-If the worker is not running, the My Alerts page shows a clear **"Monitoring
-worker is offline"** warning and never claims monitoring is active.
+Only one worker instance can run at a time.
 
-### Telegram setup for new users
+---
 
-Each user connects their own Telegram bot — no shared or pre-configured bot
-credentials are bundled in this repository, and no AWS account is required.
+## Telegram Notification Setup
 
-1. **Open Telegram** on your phone or desktop.
-2. **Contact `@BotFather`** (verified official Telegram bot).
-3. **Create your own bot** by sending `/newbot` and following the prompts to
-   pick a display name and a username ending in `bot`.
-4. **Copy your bot token** that `@BotFather` gives you. Treat it like a
-   password — never commit it to Git or share it.
-5. **Start a conversation with your bot**: open the link `@BotFather` shows
-   (or search for your bot's username) and press **Start** (or send `/start`).
-   Telegram does not allow a bot to message you until you initiate the chat.
-6. **Obtain your numeric chat ID** using either method:
-   - Message `@userinfobot` in Telegram to see your numeric user ID, **or**
-   - After sending a message to your bot, visit
-     `https://api.telegram.org/bot<YOUR_TELEGRAM_BOT_TOKEN>/getUpdates` in your
-     browser (or with `curl` locally) and copy `result[0].message.chat.id`.
-     Do not share that URL or paste it into public logs/issues because it
-     contains your bot token.
-7. **Configure your credentials locally**:
-   - **Recommended (Windows — OS credential store):** run `.\setup.ps1` and
-     paste your token (hidden input) and chat ID. It validates your token
-     against Telegram and stores both in Windows Credential Manager (never in
-     `.env`, SQLite, logs, or Git).
-   - **Alternative (environment variables — Windows / macOS / Linux):** copy
-     `.env.example` as a reference and export your own values in your shell
-     before launching both the worker and the app (never commit `.env`):
+Every user connects their own Telegram bot.
 
-     PowerShell:
+No shared or preconfigured Telegram credentials are included.
 
-     ```powershell
-     $env:SEATFINDER_NOTIFIER = "telegram"
-     $env:SEATFINDER_TELEGRAM_BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"
-     $env:SEATFINDER_TELEGRAM_CHAT_ID = "YOUR_TELEGRAM_CHAT_ID"
-     ```
+### Step 1: Create your Telegram bot
 
-     Bash / zsh:
+1. Open Telegram.
+2. Search for `@BotFather`.
+3. Send `/newbot`.
+4. Follow the instructions.
+5. Copy the bot token provided by Telegram.
 
-     ```bash
-     export SEATFINDER_NOTIFIER="telegram"
-     export SEATFINDER_TELEGRAM_BOT_TOKEN="YOUR_TELEGRAM_BOT_TOKEN"
-     export SEATFINDER_TELEGRAM_CHAT_ID="YOUR_TELEGRAM_CHAT_ID"
-     ```
-8. **Enable and verify notifications**: launch with `.\start.ps1` (or start
-   the app and worker with the same environment variables), open **My Alerts →
-   Notification settings**, confirm Telegram shows **Connected** with your
-   masked chat ID, and click **Send test notification**.
+Treat the token like a password.
 
-If Telegram credentials are missing, FDFS does not crash — the launcher prints
-setup instructions, and monitoring can still run without notifications using
-`.\start.ps1 -NoNotify` (or `SEATFINDER_NOTIFIER=disabled`).
+Never commit or share it.
 
-### One-time setup and one-click startup (recommended, Windows)
+### Step 2: Start your bot
 
-Phase 2.2 adds three PowerShell scripts in the project root so you configure
-Telegram **once** and then launch everything with a single command. Your bot
-token is stored in **Windows Credential Manager** — the same secure vault
-Windows uses for saved passwords — never in a file, the database, logs or Git.
+Open your newly created bot and press Start or send:
 
-**First time — save your Telegram credentials securely:**
+```text
+/start
+```
+
+Telegram requires users to initiate the conversation before the bot can message them.
+
+### Step 3: Obtain your Chat ID
+
+You can use `@userinfobot` to identify your numeric user ID.
+
+Alternatively, after sending a message to your bot, use Telegram's `getUpdates` API locally:
+
+```text
+https://api.telegram.org/bot<YOUR_TELEGRAM_BOT_TOKEN>/getUpdates
+```
+
+Find the numeric value in:
+
+```text
+result[0].message.chat.id
+```
+
+Never share a URL containing your real bot token.
+
+### Step 4: Configure FDFS
+
+**Recommended on Windows: Use the secure setup script.**
 
 ```powershell
 .\setup.ps1
 ```
 
-It asks for your **Bot Token** (typed hidden) and your **Chat ID**, verifies
-them against Telegram, optionally sends a test message, and saves them securely.
-Create a bot with **@BotFather** to get the token; get your numeric chat id from
-**@userinfobot**. You only do this once.
+The setup script:
 
-**Every time — start FDFS with one command:**
+- Requests your bot token using hidden input.
+- Requests your Chat ID.
+- Validates your token with Telegram.
+- Optionally sends a test message.
+- Saves your credentials in Windows Credential Manager.
 
-```powershell
-.\start.ps1
-```
+Your token is not saved in `.env`, SQLite or Git.
 
-This loads the saved credentials, starts the background worker and the browser
-app with the *same* notification settings, and opens http://localhost:8501.
-Stop everything with **Ctrl+C** in that window.
+### Alternative: Environment variables
 
-- `.\start.ps1 -NoNotify` runs monitoring **without** notifications (no
-  credentials required).
-- If port 8501 is already in use, FDFS reports the conflict and does **not**
-  start a second copy or kill the other program.
-- Only one worker runs at a time (the existing file lock enforces this).
-- If credentials are missing it prints setup instructions instead of pretending
-  notifications are configured.
-
-**Change, inspect or remove saved credentials:**
+PowerShell:
 
 ```powershell
-.\setup.ps1                                                  # run again to update
-.\.venv\Scripts\python.exe -m seatfinder.setup_cli status    # show status (no secrets)
-.\.venv\Scripts\python.exe -m seatfinder.setup_cli remove    # delete saved credentials
+$env:SEATFINDER_NOTIFIER = "telegram"
+
+$env:SEATFINDER_TELEGRAM_BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"
+
+$env:SEATFINDER_TELEGRAM_CHAT_ID = "YOUR_TELEGRAM_CHAT_ID"
 ```
 
-**Stop FDFS:** the clean way is **Ctrl+C** in the window running `.\start.ps1`.
-If that window is gone, use:
+Bash / zsh:
+
+```bash
+export SEATFINDER_NOTIFIER="telegram"
+
+export SEATFINDER_TELEGRAM_BOT_TOKEN="YOUR_TELEGRAM_BOT_TOKEN"
+
+export SEATFINDER_TELEGRAM_CHAT_ID="YOUR_TELEGRAM_CHAT_ID"
+```
+
+Use the same environment configuration for the browser application and worker.
+
+### Step 5: Test notifications
+
+1. Launch FDFS.
+2. Open My Alerts.
+3. Open Notification Settings.
+4. Confirm Telegram is connected.
+5. Select Send test notification.
+
+---
+
+## ntfy Notification Setup
+
+Telegram is not required to use FDFS notifications.
+
+You can also use [ntfy](https://ntfy.sh/) to receive mobile notifications.
+
+### Configure ntfy
+
+1. Install the ntfy application on your phone.
+2. Choose a long, unguessable topic name.
+3. Subscribe to that topic.
+4. Configure the following environment variables.
+
+PowerShell:
 
 ```powershell
-.\stop.ps1
+$env:SEATFINDER_NOTIFIER = "ntfy"
+
+$env:SEATFINDER_NTFY_TOPIC = "YOUR_PRIVATE_NTFY_TOPIC"
+
+$env:SEATFINDER_NTFY_SERVER = "https://ntfy.sh"
+
+$env:SEATFINDER_NTFY_TOKEN = "YOUR_NTFY_TOKEN"
 ```
 
-`stop.ps1` stops only the worker and app that the launcher started (after
-confirming each is really an FDFS process) and never touches unrelated Python
-programs. Your alerts and notification history are always preserved.
+The token is optional for public topics but can be used for protected topics.
 
-**Why this is safe:**
+Important: Anyone who knows a public ntfy topic name may be able to read its messages. Prefer an access-controlled topic when privacy matters.
 
-- The token lives only in Windows Credential Manager under the service name
-  `FDFS`. It is never written to `.env`, SQLite, logs or Git.
-- `setup.ps1` reads the token with masked input and passes it to Python over
-  the pipe (stdin), never as a command-line argument.
-- `start.ps1` loads the token into memory and hands it to the worker and app as
-  environment variables *for that run only*; it is never printed.
-- The settings page shows only a **masked** chat id and "Saved securely on this
-  device". The bot token is never displayed.
+Open My Alerts → Notification Settings and use Send test notification.
 
-**Verify persistence:** run `.\setup.ps1` once, close **all** terminals, open a
-new PowerShell window, and run `.\start.ps1` — notifications are configured
-again with nothing to re-enter.
+---
 
-The manual two-terminal commands above still work, and the environment-variable
-setup (`$env:SEATFINDER_TELEGRAM_BOT_TOKEN`, etc.) is still honoured for one-off
-sessions, so nothing from earlier phases breaks.
+## Configuration
 
-### Secure notification setup (ntfy)
+FDFS supports environment variables and local configuration.
 
-Notifications are optional. Without them, monitoring still runs and results are
-still saved; you just will not get a push.
+### CLI configuration
 
-1. Install the **ntfy** app on your phone (see
-   https://docs.ntfy.sh/subscribe/phone/) and pick a **long, unguessable topic
-   name**. Anyone who knows a public topic can read its messages, so treat the
-   name like a secret and prefer an access-controlled topic.
-2. Set environment variables **in the same terminal that runs the worker** (and
-   the app, if you want the "Send test notification" button to work):
+The CLI configuration file is stored at:
 
-   ```powershell
-   $env:SEATFINDER_NTFY_TOPIC = "your-long-random-topic"
-   $env:SEATFINDER_NTFY_SERVER = "https://ntfy.sh"   # optional
-   $env:SEATFINDER_NTFY_TOKEN  = "tk_your_token"      # optional, for protected topics
-   ```
+```text
+~/.config/seatfinder/config.toml
+```
 
-   See `.env.example` for the full list. Never hard-code or commit these.
-3. Open **My Alerts → Notification settings & worker status → Send test
-   notification**. A successful response means the message was **accepted by the
-   notification service**, not that it definitely reached your phone.
+Example:
 
-Remote delivery is HTTPS-only. A booking link in a notification is validated
-against the real BookMyShow / District hosts before it is included, and the
-notification never claims to open directly at payment.
+```toml
+default_city = "Bengaluru"
+default_movie = "Movie Name"
+default_platform = "both"
+timeout = 30
+cache_ttl = 300
+```
 
-### Limitations
+Optional configuration includes:
 
-- Live BookMyShow / District checks need an Indian residential connection, same
-  as Phase 1. Where a provider blocks automated access the worker records the
-  failure, backs off, and reports it rather than inventing "no seats".
-- A notification is "accepted by the service", not a guaranteed phone delivery.
-  Delivery uses a durable outbox with bounded retries; if a network response is
-  lost after the service accepted the message, a duplicate push is possible.
-- The worker is designed for a single local machine and a single user. Do not
-  expose the worker, the database or the Streamlit server to the public
-  internet.
+- Proxy settings.
+- BookMyShow TLS profiles.
+- BookMyShow seat-map configuration.
+- District cookies where required.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `SEATFINDER_CITY` | Default city |
+| `SEATFINDER_MOVIE` | Default movie |
+| `SEATFINDER_PLATFORM` | Provider selection |
+| `SEATFINDER_TIMEOUT` | Request timeout |
+| `SEATFINDER_PROXY` | Proxy configuration |
+| `SEATFINDER_NOTIFIER` | Notification provider |
+| `SEATFINDER_TELEGRAM_BOT_TOKEN` | Your Telegram bot token |
+| `SEATFINDER_TELEGRAM_CHAT_ID` | Your Telegram Chat ID |
+| `SEATFINDER_NTFY_TOPIC` | Your ntfy topic |
+| `SEATFINDER_NTFY_SERVER` | ntfy server |
+| `SEATFINDER_NTFY_TOKEN` | Optional ntfy access token |
+| `TMDB_API_KEY` | Optional TMDB API key |
+
+See `.env.example` for the available configuration names.
+
+Never commit your real `.env` file or credentials.
+
+---
+
+## Movie Posters
+
+FDFS does not bundle manually downloaded or copyrighted movie poster images.
+
+Posters are resolved at runtime using the following order:
+
+1. **BookMyShow or District:** Provider poster image URLs, subject to applicable provider terms.
+2. **TMDB:** Optional poster integration when `TMDB_API_KEY` is configured.
+3. **Local manifest:** `assets/posters/manifest.json`, empty in the public repository by default. Add images only when you have explicit permission to use them.
+4. **Placeholder:** Built-in title-aware SVG placeholder.
+
+### Optional TMDB support
+
+Set your API key locally:
+
+```powershell
+$env:TMDB_API_KEY = "YOUR_TMDB_API_KEY"
+```
+
+Launch the browser application.
+
+TMDB is used for poster images only. Movie booking status and seat availability are determined by the ticketing providers, not TMDB.
+
+Attribution:
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+**Image rights:** Fetching or displaying a remote poster at runtime does not grant permission to download, permanently store, commit or redistribute copyrighted artwork.
+
+See `assets/posters/README.md` for additional information.
+
+---
+
+## How Seat Availability Works
+
+### BookMyShow
+
+BookMyShow server-renders showtimes into its web application state.
+
+Seat maps are retrieved through its web-client endpoint. FDFS decrypts and parses the returned seat-layout data to identify seat rows, areas, prices and statuses.
+
+### District
+
+District exposes movie-session and seat-selection endpoints.
+
+Its seat-layout response is structured JSON, which FDFS parses to identify available seats and aisle gaps.
+
+### Seat Selection and Scoring
+
+FDFS scores available seats using geometric positioning rather than relying on hardcoded row names.
+
+- Row depth is normalised from front to back.
+- Centre preference targets the centre area, slightly behind the middle.
+- Back preference prioritises rear rows.
+- Front preference prioritises front rows.
+- Horizontal seat position helps break ties.
+- Only contiguous available seats count.
+- Aisle gaps are respected.
+
+The result identifies useful blocks such as:
+
+```text
+Row E: Seats 1, 2, 3
+```
+
+instead of selecting a single arbitrary empty seat.
+
+### Availability Accuracy
+
+Availability is a snapshot, not a guarantee that seats will remain available.
+
+A provider timeout or failed seat-map request is never reported as confirmed unavailability.
+
+---
+
+## Data Storage and Privacy
+
+FDFS stores monitoring data locally.
+
+The alert database uses SQLite and is located in the user's application data directory.
+
+On Windows, the default location is similar to:
+
+```text
+%LOCALAPPDATA%\seatfinder\alerts.db
+```
+
+The database stores:
+
+- Saved alerts and preferences.
+- Availability checks.
+- Result snapshots.
+- Notification history.
+- Monitoring worker state.
+- Activity events.
+
+Notification credentials and provider cookies are not written to the alert database.
+
+The worker and browser application share the same local database.
+
+FDFS is designed for a single local machine and a single user.
+
+Do not expose the worker, database or Streamlit application directly to the public internet.
+
+---
+
+## Safety and Responsible Use
+
+FDFS is an observe-only application.
+
+It:
+
+- Does not log in to ticketing accounts.
+- Does not book seats.
+- Does not hold or reserve seats.
+- Does not process payments.
+- Does not interact with checkout.
+- Does not store ticketing account credentials.
+
+It retrieves availability information and displays results to the user.
+
+### Provider limitations
+
+BookMyShow and District may restrict automated access, and their services can change.
+
+If a provider blocks a request or changes its response format, FDFS reports the failure rather than inventing availability.
+
+Use FDFS responsibly and respect the providers' applicable Terms of Service, rate limits and usage policies.
+
+FDFS is an independent community project and is not affiliated with, sponsored by or endorsed by BookMyShow or District.
+
+---
+
+## Technology Stack
+
+FDFS uses:
+
+| Technology | Purpose |
+|---|---|
+| Python | Core application |
+| Streamlit | Browser-based interface |
+| SQLite | Local alert and activity storage |
+| Telegram Bot API | Mobile notifications |
+| ntfy | Alternative mobile notifications |
+| keyring | Operating system credential storage |
+| curl_cffi | Provider HTTP requests and TLS profiles |
+| cryptography | Seat-map data processing |
+| platformdirs | User-specific configuration and data directories |
+| pytest | Automated testing |
+| Ruff | Code linting and formatting |
+| uv | Python project and dependency management |
+
+---
 
 ## Development
 
+### Clone the repository
+
 ```bash
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e '.[dev]'
-uvx ruff check src tests
-.venv/bin/pytest -q
+git clone https://github.com/karpaganathank18/FDFS.git
+
+cd FDFS
 ```
 
-On Windows (PowerShell) the equivalents are:
+### Create a virtual environment
+
+```bash
+uv venv --python 3.12
+```
+
+### Install development and application dependencies
+
+Windows PowerShell:
 
 ```powershell
-uv pip install --python .\.venv\Scripts\python.exe -e ".[dev]"
-uvx ruff check src tests
+uv pip install --python .\.venv\Scripts\python.exe -e ".[dev,app]"
+```
+
+Linux / macOS:
+
+```bash
+uv pip install --python .venv/bin/python -e ".[dev,app]"
+```
+
+### Run tests
+
+Windows:
+
+```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Tests are offline and use captured fixtures. `AGENTS.md` contains the
-non-interactive contract for coding agents.
+Linux / macOS:
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Tests use offline fixtures and do not require real Telegram credentials or live provider requests.
+
+### Run Ruff
+
+```bash
+uvx ruff check src tests
+
+uvx ruff format --check src tests
+```
+
+### Continuous Integration
+
+FDFS includes GitHub Actions CI for:
+
+- Dependency installation.
+- Ruff linting.
+- Formatting verification.
+- Automated pytest execution.
+
+The workflow is defined in `.github/workflows/ci.yml`.
+
+---
+
+## Contributing
+
+Contributions, suggestions, bug reports and improvements are welcome.
+
+You can help FDFS through:
+
+- Bug reports.
+- Feature suggestions.
+- Documentation improvements.
+- UI and accessibility improvements.
+- Testing and compatibility fixes.
+- Code contributions.
+- Security improvements.
+
+### How to contribute
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make your changes.
+4. Run the automated tests.
+5. Submit a Pull Request with a clear description of your changes.
+
+Repository:
+
+https://github.com/karpaganathank18/FDFS
+
+Issues:
+
+https://github.com/karpaganathank18/FDFS/issues
+
+Please preserve the original upstream attribution and applicable third-party licence notices when contributing.
+
+---
 
 ## Acknowledgements
 
-FDFS is based on and extends the original
-[**seatfinder**](https://github.com/AyushRajSinghParihar/seatfinder) project
-created by **Ayush Raj Singh Parihar**. It is not written from scratch and
-remains an independent project — it is not endorsed by or affiliated with the
-original author.
+FDFS is based on and extends the original **[seatfinder](https://github.com/AyushRajSinghParihar/seatfinder)** project created by **Ayush Raj Singh Parihar**.
 
-### Original upstream work (`seatfinder`)
+FDFS is not written from scratch. It is independently maintained and is not endorsed by or affiliated with the original author.
 
-- Read-only BookMyShow and District providers, including seat-map parsing and
-  AES decryption.
-- Contiguous seat-block finder, geometric seat scoring, and city fallback.
-- Non-interactive CLI, `--json` contract, `watch` mode, configuration layer,
-  and core test fixtures.
+### Original upstream work
 
-### Additional functionality in FDFS
+The original Seatfinder project provides foundational functionality including:
 
-- **Browser UI & enhancements:** Streamlit interface (`streamlit_app.py` and
-  `app_ui/`), city modal, poster carousel with honest booking status, movie
-  date syncing, and priority theatre lists.
-- **Smart ticket alerts:** Saved preference snapshots, SQLite persistence
-  (`storage.py`), scheduler (`monitor.py`), and background worker (`worker.py`)
-  with My Alerts and Activity pages.
-- **Mobile notifications:** Telegram Bot API and ntfy integrations
-  (`notifications.py`), secret redaction, booking-URL validation, and test
-  notification support.
-- **User configuration & setup:** OS credential-store integration (`keyring`),
-  one-time setup CLI (`setup_cli.py`), Windows launcher scripts (`setup.ps1`,
-  `start.ps1`, `stop.ps1`), `.env.example`, and local open-data theatre
-  catalogue tooling.
-- **Testing:** Expanded offline test coverage for UI flows, alerts, storage,
-  worker, credentials, launcher scripts, Telegram/ntfy notifications, and
-  local poster handling.
+- Read-only BookMyShow and District providers.
+- Seat-map parsing and BookMyShow seat-layout decryption.
+- Contiguous seat-block detection.
+- Geometric seat scoring.
+- City fallback and discovery.
+- Non-interactive CLI and JSON output contract.
+- Watch functionality and core test fixtures.
 
-The original MIT License and copyright attribution are preserved in
-[LICENSE](LICENSE).
+### Additional functionality developed in FDFS
+
+FDFS extends the original project with:
+
+- **Browser application:** Streamlit interface, movie discovery, city selection, poster carousel and theatre preferences.
+- **Smart ticket alerts:** Saved preference snapshots, SQLite persistence, scheduling and background availability monitoring.
+- **Mobile notifications:** Telegram and ntfy integrations, credential management, notification redaction and testing.
+- **User configuration:** Secure setup workflows, operating system credential-store integration and Windows launcher scripts.
+- **Activity tracking:** Availability checks, match history, notification results and worker status.
+- **Testing and maintenance:** Expanded offline test coverage, security improvements, documentation and ongoing project maintenance.
+
+The original MIT licence and copyright attribution are preserved in `LICENSE`.
+
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+FDFS preserves the original upstream **MIT License**.
 
-This project preserves the original upstream `seatfinder` MIT License and
-copyright attribution (`Copyright (c) 2026 Ayush Raj Singh Parihar`).
+See the [`LICENSE`](LICENSE) file for the complete licence text.
 
-- **Repository:** https://github.com/karpaganathank18/FDFS
-- **Issues:** https://github.com/karpaganathank18/FDFS/issues
+Original copyright:
+
+Copyright (c) 2026 Ayush Raj Singh Parihar
+
+Repository:
+
+https://github.com/karpaganathank18/FDFS
+
+Issues:
+
+https://github.com/karpaganathank18/FDFS/issues
+
+---
+
+**FDFS – Find seats. Monitor availability. Get notified.**
